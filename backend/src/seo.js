@@ -9,5 +9,5 @@ export function mountSEO(app,dir){
  const ld=JSON.stringify(schema).replace(/</g,'\\u003c');
  const meta='<meta name="description" content="'+esc(desc)+'"><meta property="og:title" content="'+esc(title)+'"><meta property="og:description" content="'+esc(desc)+'">'+(base?'<link rel="canonical" href="'+esc(base+'/')+'"><meta property="og:url" content="'+esc(base+'/')+'">':'')+'<script type="application/ld+json">'+ld+'</script>';
  const content='<main><h1>'+esc(s.heroTitle||title)+'</h1><p>'+esc(s.heroDescription||desc)+'</p><h2>'+esc(s.hospitalName||title)+'</h2><p>'+esc(s.about)+'</p><h2>Our services</h2>'+ (s.services||[]).map(x=>'<section><h3>'+esc(x.title)+'</h3><p>'+esc(x.description)+'</p></section>').join('')+'<h2>Our doctors</h2>'+doctors.map(d=>'<p>'+esc(d.name)+' — '+esc(d.department)+' '+esc(d.qualification)+'</p>').join('')+'<h2>Contact</h2><p>'+esc(s.address)+' '+esc(s.phone)+'</p></main>';
- res.send(raw.replace(/<title>[\s\S]*?<\/title>/,'<title>'+esc(title)+'</title>').replace('</head>',meta+'</head>').replace('<div id="root"></div>','<div id="root">'+content+'</div>'))});
+ res.send(raw.replace(/<title>[\s\S]*?<\/title>/,()=>'<title>'+esc(title)+'</title>').replace('</head>',()=>meta+'</head>').replace('<div id="root"></div>',()=>'<div id="root">'+content+'</div>'))});
 }
