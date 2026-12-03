@@ -17,6 +17,15 @@ jobs:
           node-version: '22'
       - name: Build and run unit and integration tests
         run: bash scripts/verify.sh
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Browser smoke tests
+        env:
+          TEST_MONGO_URI: mongodb://127.0.0.1:27119/hospital_test?replicaSet=rs0&directConnection=true
+        run: npm run test:browser
+      - name: Dependency security audit
+        if: always()
+        run: npm audit --audit-level=high
       - name: Stop disposable test database
         if: always()
         run: docker compose -f compose.test.yaml down -v
