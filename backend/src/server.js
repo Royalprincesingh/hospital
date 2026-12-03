@@ -1,21 +1,22 @@
 import 'dotenv/config';
+import path from 'node:path';import {fileURLToPath} from 'node:url';import {existsSync} from 'node:fs';
 import {mountReports} from './reports.js';
 import {mountOperations,reserveDoctorDay} from './operations.js';
 import {mountAdmin,checkDoctorDate,publicDoctorFields} from './admin.js';
 import express from 'express';import mongoose from 'mongoose';import bcrypt from 'bcryptjs';import jwt from 'jsonwebtoken';import helmet from 'helmet';import {rateLimit} from 'express-rate-limit';import {z,ZodError} from 'zod';
 import {User,Patient,Appointment,Disease,TreatmentPackage,Medicine,Prescription,Bill,Dispense,Supplier,StockMovement,Purchase,Enrollment,Expense,HospitalSettings,AdminAudit,roles} from './models.js';
 const {JWT_SECRET,MONGO_URI}=process.env;if(!JWT_SECRET||JWT_SECRET.length<32||!MONGO_URI)throw Error('Configure MONGO_URI and JWT_SECRET (32+ characters)');
-const app=express();app.use(helmet());app.use(express.json({limit:'100kb'}));
+const app=express();app.disable('x-powered-by');if(process.env.TRUST_PROXY_HOPS){const hops=Number(process.env.TRUST_PROXY_HOPS);if(!Number.isInteger(hops)||hops<1||hops>3)throw Error('Invalid TRUST_PROXY_HOPS');app.set('trust proxy',hops)}app.use(helmet());app.use(express.json({limit:'100kb'}));app.use('/api',(_,res,next)=>{res.set('Cache-Control','no-store');next()});
 const id=z.string().regex(/^[a-f0-9]{24}$/i),name=z.string().trim().min(1).max(160),money=z.number().int().nonnegative().max(100000000),qty=z.number().int().positive().max(100000),date=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(x=>!isNaN(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x);
 const fail=(status,message)=>Object.assign(new Error(message),{status});
 const auth=(...allowed)=>async(req,res,next)=>{try{const token=req.headers.authorization?.split(' ')[1];const claims=jwt.verify(token,JWT_SECRET,{algorithms:['HS256']});req.user=await User.findOne({_id:claims.sub,active:true});if(!req.user)return next(fail(401,'Unauthorized'));if(allowed.length&&!allowed.includes(req.user.role))return next(fail(403,'Forbidden'));next()}catch{next(fail(401,'Unauthorized'))}};
-const limit=rateLimit({windowMs:60000,limit:20});
+const limit=rateLimit({windowMs:60000,limit:20});const loginLimit=rateLimit({windowMs:60000,limit:10,skipSuccessfulRequests:true});
 app.get('/api/health',(_,res)=>res.json({status:'ok'}));
-app.post('/api/login',limit,async(req,res)=>{const b=z.object({email:z.string().email(),password:z.string().min(1).max(128)}).parse(req.body);const u=await User.findOne({email:b.email.toLowerCase(),active:true}).select('+passwordHash');if(!u||!await bcrypt.compare(b.password,u.passwordHash))throw fail(401,'Invalid credentials');res.json({token:jwt.sign({sub:String(u._id)},JWT_SECRET,{expiresIn:'2h',algorithm:'HS256'}),user:{name:u.name,role:u.role}})});
+app.post('/api/login',loginLimit,async(req,res)=>{const b=z.object({email:z.string().email(),password:z.string().min(1).max(128)}).parse(req.body);const u=await User.findOne({email:b.email.toLowerCase(),active:true}).select('+passwordHash');if(!u||!await bcrypt.compare(b.password,u.passwordHash))throw fail(401,'Invalid credentials');res.json({token:jwt.sign({sub:String(u._id)},JWT_SECRET,{expiresIn:'2h',algorithm:'HS256'}),user:{name:u.name,role:u.role}})});
 app.get('/api/me',auth(),(req,res)=>res.json(req.user));
 app.get('/api/doctors',async(_,res)=>res.json(await User.find({role:'doctor',active:true}).select(publicDoctorFields)));
 app.get('/api/users',auth('admin'),async(_,res)=>res.json(await User.find().limit(500)));
-app.post('/api/users',auth('admin'),async(req,res)=>{const {password,...b}=z.object({name,email:z.string().email(),password:z.string().min(12).max(72),role:z.enum(roles),department:name.optional(),feePaise:money.optional()}).parse(req.body);const u=await User.create({...b,passwordHash:await bcrypt.hash(password,12)});res.status(201).json({id:u.id,name:u.name,role:u.role})});
+app.post('/api/users',auth('admin'),async(req,res)=>{const {password,...b}=z.object({name,email:z.string().email(),password:z.string().min(12).refine(v=>Buffer.byteLength(v,'utf8')<=72),role:z.enum(roles),department:name.optional(),feePaise:money.optional()}).parse(req.body);const u=await User.create({...b,passwordHash:await bcrypt.hash(password,12)});res.status(201).json({id:u.id,name:u.name,role:u.role})});
 const patientInput=z.object({name,age:z.number().int().min(0).max(130),mobile:z.string().regex(/^[0-9]{10}$/),address:z.string().trim().min(1).max(500)});
 app.get('/api/patients',auth('admin','receptionist'),async(_,res)=>res.json(await Patient.find().sort({createdAt:-1}).limit(500)));
 app.post('/api/appointments',limit,async(req,res)=>{const b=z.object({patient:patientInput,doctor:id,date}).parse(req.body);const doctor=await User.findOne({_id:b.doctor,role:'doctor',active:true});if(!doctor)throw fail(404,'Doctor unavailable');checkDoctorDate(doctor,b.date,fail);if(b.date<new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'}))throw fail(400,'Date is in the past');const result=await mongoose.connection.transaction(async session=>{const locked=await reserveDoctorDay(doctor.id,b.date,session,fail);const [p]=await Patient.create([b.patient],{session});const [a]=await Appointment.create([{patient:p.id,doctor:doctor.id,date:b.date,feePaise:locked.feePaise}],{session});return a});res.status(201).json({id:result.id,status:result.status})});
@@ -48,5 +49,8 @@ app.post('/api/expenses',auth('admin','accountant'),async(req,res)=>{const b=z.o
 mountReports(app,{auth,fail,date,id});
 mountAdmin(app,{auth,fail,date,id,name,money,qty});
 mountOperations(app,{auth,fail,date,id});
+app.use('/api',(_,res)=>res.status(404).json({error:'Endpoint not found'}));
+const frontendDir=fileURLToPath(new URL('../../frontend/dist/',import.meta.url));if(existsSync(path.join(frontendDir,'index.html'))){app.use(express.static(frontendDir));app.get('/',(_,res)=>res.sendFile(path.join(frontendDir,'index.html')))}
 app.use((err,req,res,next)=>{const status=err instanceof ZodError?400:err.code===11000?409:err.status||500;res.status(status).json({error:status===500?'Internal server error':err instanceof ZodError?'Invalid input':err.code===11000?'Duplicate record':err.message})});
-await mongoose.connect(MONGO_URI);await Promise.all([User,Disease,TreatmentPackage,Medicine,Prescription,Bill,Dispense,Supplier,StockMovement,Purchase,Enrollment,Expense,HospitalSettings,AdminAudit].map(m=>m.init()));app.listen(Number(process.env.PORT)||5000);
+await mongoose.connect(MONGO_URI);await Promise.all([User,Patient,Appointment,Disease,TreatmentPackage,Medicine,Prescription,Bill,Dispense,Supplier,StockMovement,Purchase,Enrollment,Expense,HospitalSettings,AdminAudit].map(m=>m.init()));const listener=app.listen(Number(process.env.PORT)||5000,process.env.HOST||'127.0.0.1');
+for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>{listener.close(async()=>{await mongoose.disconnect();process.exit(0)});setTimeout(()=>process.exit(1),10000).unref()});
