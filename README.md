@@ -1,15 +1,5 @@
-# Hospital OS — MERN foundation
-
-Development scaffold, not production-ready. No real patient data should be used.
-
-## Local setup
-Requires Node.js and MongoDB running as a replica set (transactions are used).
-1. npm install
-2. Copy backend/.env.example to backend/.env and configure secrets and database.
-3. npm run seed (creates administrator if absent).
-4. npm run dev (Vite frontend and Express API).
-5. npm run build (frontend build).
-
-Five roles: admin, receptionist, doctor, pharmacist, accountant.
-Implemented initial APIs: staff creation, public appointment request, staff confirmation, doctor-scoped queue, master creation, prescription, consultation/package billing records, transactional full-line medicine dispensing. Frontend provides public booking, staff login, module lists and appointment confirmation only.
-Pending: complete staff forms, billing print/tax classification, PDF/Excel export, payment reconciliation, patient deduplication/history, scheduling, stock purchase/returns, package utilization, website CMS, audits, backups, privacy review, integration and security tests. Bills are internal records only, not compliant tax documents.
+# Hospital OS — MERN
+Development software, not production-ready. Do not use real patient data.
+Requires Node.js 22+ and MongoDB replica set. Run npm install, copy backend/.env.example to backend/.env and configure secrets, npm run seed, npm run dev. Run npm run build for frontend output.
+Five staff roles share a login. Public appointment request, confirmed walk-ins, doctor-scoped consultations, master creation, prescription entry, split billing records, A5 internal payment print preview, and transactional medicine dispensing are wired to API endpoints.
+Pending: runtime validation, compliant Bill of Supply and tax invoice templates, payment updates, patient deduplication/history, schedule capacity, stock purchase/returns, package utilization, reports, CMS, audit logs, privacy and security review, backups, deployment configuration.
