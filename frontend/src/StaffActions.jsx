@@ -2,7 +2,7 @@ import React,{useEffect,useState} from 'react';import {PackageMedicineFields,Dis
 const rupees=n=>'₹'+((n||0)/100).toFixed(2);
 const money=n=>Math.round(Number(n)*100);
 const field=(label,name,type='text',props={})=><label key={name}>{label}<input name={name} type={type} required {...props}/></label>;
-const select=(label,name,options,optional=false)=><label>{label}<select name={name} required={!optional}><option value="">Select {label.toLowerCase()}</option>{options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></label>;
+const select=(label,name,options,optional=false)=><label>{label}<select name={name} aria-label={label} required={!optional}><option value="">Select {label.toLowerCase()}</option>{options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></label>;
 const opts=rows=>rows.map(x=>({value:x._id,label:x.name+(x.batch?' / '+x.batch:'')}));
 export default function StaffActions({view,session,api,refresh,rows,doctors}) {
  const role=session.user.role, token=session.token, [msg,setMsg]=useState(''),[err,setErr]=useState(''),[busy,setBusy]=useState(false),[look,setLook]=useState({}),[lines,setLines]=useState([{medicine:'',quantity:1,instructions:''}]),[diagnoses,setDiagnoses]=useState([]),[print,setPrint]=useState(null),[included,setIncluded]=useState([]);

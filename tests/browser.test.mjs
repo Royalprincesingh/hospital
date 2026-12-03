@@ -23,7 +23,7 @@ test('Browser smoke: website booking, five roles, all visible navigation modules
  page.on('response',r=>{if(r.url().includes('/api/')&&r.status()>=400)errors.push(r.status()+' '+r.url())});
  await page.goto(base);await page.getByRole('heading',{name:'Book an appointment',exact:true}).waitFor();
  const form=page.locator('#appointment form'),date=new Date();date.setUTCDate(date.getUTCDate()+2);const day=date.toISOString().slice(0,10),patient='Browser patient '+suffix;
- await form.getByLabel('Full name').fill(patient);await form.getByLabel('Age',{exact:true}).fill('32');await form.getByLabel('Mobile number').fill('0000000000');await form.getByLabel('Address').fill('Synthetic test only');await form.getByLabel('Doctor',{exact:true}).selectOption(users.doctor.id);await form.getByLabel('Appointment date').fill(day);
+ await form.getByLabel('Full name').fill(patient);await form.getByLabel('Age',{exact:true}).fill('32');await form.getByLabel('Mobile number').fill('0000000000');await form.getByLabel('Address').fill('Synthetic test only');await form.locator('select[name=doctor]').selectOption(users.doctor.id);await form.getByLabel('Appointment date').fill(day);
  await form.locator('select[name=slot] option').nth(1).waitFor({state:'attached'});await form.locator('select[name=slot]').selectOption({index:1});
  await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/appointments')&&r.request().method()==='POST'&&r.status()===201),form.getByRole('button',{name:'Request appointment'}).click()]);
  await page.getByText('Appointment requested. Reference:',{exact:false}).waitFor();
@@ -32,11 +32,11 @@ test('Browser smoke: website booking, five roles, all visible navigation modules
  const endpoint={queue:'queue?',notifications:'notifications',reports:null,'site settings':null,'billing settings':'billing-settings','master management':'masters/users'};
  for(const role of Object.keys(menus)){
  await login(role);
- for(const menu of menus[role]){
+ for(const menu of menus[role]){console.log('Browser check: '+role+' / '+menu);
  const key=Object.hasOwn(endpoint,menu)?endpoint[menu]:menu.replaceAll(' ','-');
  const response=key?page.waitForResponse(r=>r.url().includes('/api/'+key)&&r.request().method()==='GET'&&r.ok()):null;
  await page.locator('aside').getByRole('button',{name:menu,exact:true}).click();
- await page.locator('.page-heading h1').getByText(menu,{exact:true}).waitFor();
+ await page.getByRole('heading',{name:menu,exact:true,level:1}).waitFor();
  if(response)await response;
  if(role==='receptionist'&&menu==='appointments'){const row=page.locator('article').filter({hasText:patient}).filter({has:page.getByRole('button',{name:'Confirm',exact:true})});await Promise.all([page.waitForResponse(r=>r.url().includes('/status')&&r.request().method()==='PATCH'&&r.ok()),row.getByRole('button',{name:'Confirm',exact:true}).click()]);}
  }
