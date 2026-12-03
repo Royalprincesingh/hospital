@@ -1,0 +1,14 @@
+import mongoose from 'mongoose';
+const {Schema}=mongoose;
+const ref=(model)=>({type:Schema.Types.ObjectId,ref:model,required:true});
+const model=(name,fields,indexes=[])=>{const s=new Schema(fields,{timestamps:true,strict:'throw'});for(const [key,opts] of indexes)s.index(key,opts);return mongoose.model(name,s)};
+export const roles=['admin','receptionist','doctor','pharmacist','accountant'];
+export const User=model('User',{name:{type:String,required:true},email:{type:String,required:true,unique:true,lowercase:true},passwordHash:{type:String,required:true,select:false},role:{type:String,enum:roles,required:true},active:{type:Boolean,default:true},department:String,feePaise:{type:Number,min:0,default:0}});
+export const Patient=model('Patient',{name:{type:String,required:true},age:{type:Number,min:0,max:130,required:true},mobile:{type:String,required:true,index:true},address:{type:String,required:true}});
+export const Appointment=model('Appointment',{patient:ref('Patient'),doctor:ref('User'),date:{type:String,required:true},feePaise:{type:Number,min:0,required:true},status:{type:String,enum:['requested','confirmed','consulting','completed','cancelled'],default:'requested'}});
+export const Disease=model('Disease',{name:{type:String,required:true,unique:true},active:{type:Boolean,default:true}});
+export const TreatmentPackage=model('TreatmentPackage',{name:{type:String,required:true,unique:true},pricePaise:{type:Number,min:0,required:true},durationDays:{type:Number,min:1,required:true},active:{type:Boolean,default:true}});
+export const Medicine=model('Medicine',{name:{type:String,required:true},batch:{type:String,required:true},expiry:{type:Date,required:true},stock:{type:Number,min:0,required:true},active:{type:Boolean,default:true}},[[{name:1,batch:1},{unique:true}]]);
+export const Prescription=model('Prescription',{appointment:ref('Appointment'),doctor:ref('User'),diagnoses:[ref('Disease')],notes:String,medicines:[{medicine:ref('Medicine'),quantity:{type:Number,min:1,required:true},instructions:{type:String,required:true}}],package:{type:Schema.Types.ObjectId,ref:'TreatmentPackage'}},[[{appointment:1},{unique:true}]]);
+export const Bill=model('Bill',{appointment:ref('Appointment'),patient:ref('Patient'),kind:{type:String,enum:['consultation','package'],required:true},description:String,amountPaise:{type:Number,min:0,required:true},payments:[{amountPaise:Number,mode:String}],issuedBy:ref('User')},[[{appointment:1,kind:1},{unique:true}]]);
+export const Dispense=model('Dispense',{prescription:ref('Prescription'),medicine:ref('Medicine'),quantity:{type:Number,min:1,required:true},issuedBy:ref('User')},[[{prescription:1,medicine:1},{unique:true}]]);
