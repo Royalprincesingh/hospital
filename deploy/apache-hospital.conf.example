@@ -1,0 +1,24 @@
+# Example only. Substitute the verified domain, certificate paths and actual backend port.
+# Enable mod_proxy, mod_proxy_http, mod_headers, mod_ssl and mod_rewrite.
+<VirtualHost *:80>
+    ServerName hospital.example.invalid
+    Redirect permanent / https://hospital.example.invalid/
+</VirtualHost>
+
+<VirtualHost *:443>
+    ServerName hospital.example.invalid
+    SSLEngine on
+    SSLCertificateFile /PATH/TO/fullchain.pem
+    SSLCertificateKeyFile /PATH/TO/privkey.pem
+
+    ProxyRequests Off
+    ProxyPreserveHost On
+    # Strip client-supplied forwarding metadata; Apache sets X-Forwarded-For.
+    RequestHeader unset X-Forwarded-For
+    RequestHeader unset X-Forwarded-Host
+    RequestHeader unset X-Forwarded-Proto
+    RequestHeader set X-Forwarded-Proto "https"
+    ProxyPass / http://127.0.0.1:5000/ connectiontimeout=5 timeout=120
+    ProxyPassReverse / http://127.0.0.1:5000/
+    Header always set Strict-Transport-Security "max-age=31536000"
+</VirtualHost>
