@@ -8,7 +8,7 @@ test('synthetic five-role patient journey', {timeout:120000}, async t=>{
  const users={};for(const role of ['admin','receptionist','doctor','pharmacist','accountant','otherDoctor'])users[role]=await User.create({name:'Synthetic '+role,email:role+'-'+suffix+'@example.invalid',passwordHash:hash,role:role==='otherDoctor'?'doctor':role,feePaise:50000});
  const port=Number(process.env.TEST_PORT||5511),base='http://127.0.0.1:'+port+'/api/';child=spawn(process.execPath,['src/server.js'],{cwd:new URL('../',import.meta.url),env:{...process.env,MONGO_URI:uri,JWT_SECRET:randomUUID()+randomUUID(),PORT:String(port),HOST:'127.0.0.1'},stdio:'inherit'});
  const request=async(path,token,body,method=body?'POST':'GET',expected=200)=>{const r=await fetch(base+path,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})});const raw=await r.text();assert.equal(r.status,expected,path+': '+raw);return JSON.parse(raw)};
- let ready=false;for(let i=0;i<100;i++){if(child.exitCode!==null)break;try{if((await fetch(base+'health')).ok){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,300))}assert.ok(ready,'API startup');
+ let ready=false;for(let i=0;i<100;i++){if(child.exitCode!==null)break;try{if((await fetch(base+'health')).ok){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,300))}assert.ok(ready,'API startup');assert.equal((await request('ready')).status,'ready');
  const tokens={};for(const [role,u] of Object.entries(users)){const a=await request('login',null,{email:u.email,password});tokens[role]=a.token;assert.equal(a.user.role,u.role)}
  await request('users',tokens.doctor,undefined,'GET',403);
  await request('patients',null,undefined,'GET',401);
