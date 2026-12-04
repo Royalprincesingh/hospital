@@ -1,3 +1,4 @@
+import { ModuleIcon } from "./Visuals.jsx";
 import { recordId, prefixes } from "./recordId.js";
 import { billReference } from "./billReference.js";
 import Receipt from "./Receipt.jsx";
@@ -174,12 +175,17 @@ export default function ReceptionDesk({
   rows,
   doctors,
   refresh,
+  navigate,
 }) {
   const token = session.token,
     [doctor, setDoctor] = useState(""),
     [formOpen, setFormOpen] = useState(false),
     [paymentFilter, setPaymentFilter] = useState("all"),
     [query, setQuery] = useState(""),
+    [dateFilter,setDateFilter]=useState(""),
+    [doctorFilter,setDoctorFilter]=useState("all"),
+    [visitFilter,setVisitFilter]=useState("all"),
+    [scheduleDay,setScheduleDay]=useState(today),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false),
@@ -227,6 +233,7 @@ export default function ReceptionDesk({
         form.reset();
         setDoctor("");
         setFormOpen(false);
+        setDateFilter(payload.date);setDoctorFilter("all");setVisitFilter("all");setPaymentFilter("all");setQuery("");
         setNotice("Patient registered. Token assigned; bill not yet issued.");
         await refresh();
       });
@@ -257,7 +264,7 @@ export default function ReceptionDesk({
         appointment: result.appointment,
         patient: { ...payload.patient, _id: result.appointment.patient },
       });
-      setPaymentFilter("all");
+      setDateFilter(payload.date);setDoctorFilter("all");setVisitFilter("all");setQuery("");setPaymentFilter("all");
       pending.current = null;
       setRegistration(null);
       form.reset();
@@ -303,6 +310,7 @@ export default function ReceptionDesk({
           : "Unpaid";
   const filtered = rows.filter(
     (a) =>
+      (!dateFilter || a.date===dateFilter) && (doctorFilter==="all"||String(a.doctor?._id)===doctorFilter) && (visitFilter==="all"||a.status===visitFilter) &&
       (paymentFilter === "all" || paymentStatus(a) === paymentFilter) &&
       [
         a.patient?.name,
@@ -313,6 +321,7 @@ export default function ReceptionDesk({
         a.doctor?.name,
         a.date,
         a.status,
+        a.token, a.token?String(a.token).padStart(3,"0"):null,
         a.consultationBill?.documentNumber,
         a.consultationBill ? billReference(a.consultationBill) : null,
       ]
@@ -321,8 +330,17 @@ export default function ReceptionDesk({
         .toLowerCase()
         .includes(query.toLowerCase()),
   );
+  const todays=rows.filter(a=>a.date===today());
+  const counts=(list,status)=>list.filter(a=>a.status===status).length;
+  const schedule=rows.filter(a=>a.date===scheduleDay);
+  const resetFilters=()=>{setQuery("");setDateFilter("");setDoctorFilter("all");setVisitFilter("all");setPaymentFilter("all")};
+  const shiftDay=delta=>{const d=new Date(scheduleDay+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+delta);setScheduleDay(d.toISOString().slice(0,10))};
+  const exportRows=()=>{const csvCell=value=>{let v=String(value??"");if(/^[\s]*[=+@-]/.test(v)||/^[\t\r\n]/.test(v))v="'"+v;return '"'+v.replaceAll('"','""')+'"'};const data=[["Patient","UHID","Appointment","Doctor","Date","Token","Fee (INR)","Received (INR)","Due (INR)","Payment","Visit status"],...filtered.map(a=>{const fee=a.consultationBill?.amountPaise??a.feePaise,received=sum(a.consultationBill);return [a.patient?.name,recordId(a.patient,"UHID-"),recordId(a,"APT-"),a.doctor?.name,a.date,a.token,fee/100,received/100,(fee-received)/100,paymentStatus(a),a.status]})].map(row=>row.map(csvCell).join(",")).join("\r\n");const url=URL.createObjectURL(new Blob(["\uFEFF",data],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download="appointments-"+(dateFilter||"loaded")+".csv";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)};
   return (
-    <>
+    <div className="reception-redesign">
+      <div className="reception-hero"><div><small>RECEPTION & OPD</small><h2>Patient appointments</h2><p>Register, confirm and manage patient visits in one place.</p></div><svg aria-hidden="true" viewBox="0 0 220 90" className="reception-hero-art"><circle cx="150" cy="42" r="64" fill="#c7eef4"/><rect x="54" y="21" width="111" height="64" rx="7" fill="#fff" stroke="#99ccd9"/><path d="M104 30v21m-10-10h20" stroke="#0891b2" strokeWidth="5" strokeLinecap="round"/><path d="M66 60h87M66 70h55" stroke="#99ccd9" strokeWidth="3" strokeLinecap="round"/><rect x="157" y="44" width="40" height="41" rx="7" fill="#fff" stroke="#99ccd9"/><path d="M165 56h24M170 49v7m14-7v7M165 66h6m6 0h6m-18 8h6m6 0h6" stroke="#0891b2" strokeWidth="2" strokeLinecap="round"/></svg></div>
+      <div className="reception-metrics" aria-label="Today's appointment metrics">{[["Today's appointments",todays.length,"appointments","blue","all"],["Confirmed",counts(todays,"confirmed"),"patients","green","confirmed"],["Pending",counts(todays,"requested"),"notifications","amber","requested"],["Completed",counts(todays,"completed"),"enrollments","violet","completed"]].map(([label,value,icon,tone,status])=><button type="button" key={label} className={"reception-metric "+tone} onClick={()=>{resetFilters();setDateFilter(today());setVisitFilter(status)}}><span className="reception-metric-icon"><ModuleIcon name={icon}/></span><span><small>{label}</small><strong>{value}</strong></span></button>)}</div>
+      <div className="reception-workspace"><div className="reception-main">
       <section className="panel reception-panel reception-toolbar">
         <div className="section-heading">
           <div>
@@ -393,7 +411,7 @@ export default function ReceptionDesk({
               <input
                 name="date"
                 type="date"
-                defaultValue={today()}
+                defaultValue={dateFilter&&dateFilter>=today()?dateFilter:today()}
                 min={today()}
                 required
               />
@@ -423,39 +441,16 @@ export default function ReceptionDesk({
           </form>
         )}
       </section>
-      <section className="panel">
-        <div className="section-heading">
-          <div>
-            <h2>Appointment records</h2>
-            <p>
-              {filtered.length} of {rows.length} loaded appointments
-            </p>
-          </div>
-          <div className="appointment-filters">
-            <label>
-              Payment status
-              <select
-                aria-label="Filter payment status"
-                value={paymentFilter}
-                onChange={(e) => setPaymentFilter(e.target.value)}
-              >
-                <option value="all">All payments</option>
-                {["Not billed", "Paid", "Partial", "Unpaid"].map((x) => (
-                  <option key={x}>{x}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Search records
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Patient, mobile, doctor or bill"
-              />
-            </label>
-          </div>
+      <section className="panel reception-records">
+        <div className="reception-filterbar">
+          <label>Search records<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Patient, UHID, mobile or token"/></label>
+          <label>Appointment date<input type="date" aria-label="Filter appointment date" value={dateFilter} onChange={e=>setDateFilter(e.target.value)}/></label>
+          <label>Doctor<select aria-label="Filter doctor" value={doctorFilter} onChange={e=>setDoctorFilter(e.target.value)}><option value="all">All doctors</option>{doctors.map(d=><option key={d._id} value={d._id}>{d.name}</option>)}</select></label>
+          <label>Visit status<select aria-label="Filter visit status" value={visitFilter} onChange={e=>setVisitFilter(e.target.value)}><option value="all">All statuses</option>{["requested","confirmed","consulting","completed","cancelled"].map(v=><option key={v} value={v}>{v[0].toUpperCase()+v.slice(1)}</option>)}</select></label>
+          <label>Payment status<select aria-label="Filter payment status" value={paymentFilter} onChange={e=>setPaymentFilter(e.target.value)}><option value="all">All payments</option>{["Not billed","Paid","Partial","Unpaid"].map(x=><option key={x}>{x}</option>)}</select></label>
+          <button className="secondary" type="button" onClick={resetFilters}>Reset</button>
         </div>
+        <div className="section-heading reception-record-heading"><div><h2>Appointment records</h2><p>{filtered.length} of {rows.length} loaded appointments · {dateFilter||"All dates"}</p></div><button type="button" className="secondary" onClick={exportRows} disabled={!filtered.length}>Export CSV</button></div>
         {!filtered.length && <p>No matching appointments.</p>}
         <div className="appointment-table-wrap">
           <table className="appointment-table">
@@ -469,6 +464,7 @@ export default function ReceptionDesk({
                   "Due",
                   "Payment",
                   "Visit status",
+                  "Token",
                   "Actions",
                 ].map((x) => (
                   <th key={x} scope="col">
@@ -493,10 +489,7 @@ export default function ReceptionDesk({
                 return (
                   <tr key={a._id} className="visit-record">
                     <td data-label="Patient">
-                      <strong>{a.patient?.name}</strong>
-                      <small>
-                        {recordId(a.patient, "UHID-")} · {a.patient?.mobile}
-                      </small>
+                      <div className="reception-patient"><span className="reception-avatar" aria-hidden="true">{a.patient?.name?.trim()?.[0]?.toUpperCase()||"P"}</span><div><strong>{a.patient?.name}</strong><small>{recordId(a.patient,"UHID-")} · {a.patient?.mobile}</small></div></div>
                     </td>
                     <td data-label="Doctor / Visit">
                       <strong>{a.doctor?.name}</strong>
@@ -533,8 +526,7 @@ export default function ReceptionDesk({
                       <span className={"status-chip status-" + a.status}>
                         {a.status}
                       </span>
-                      {a.token && <small>Token {a.token}</small>}
-                    </td>
+                    </td><td data-label="Token"><span className="reception-token">{a.token?String(a.token).padStart(3,"0"):"—"}</span></td>
                     <td data-label="Actions">
                       <div className="reception-actions reception-primary-actions">
                         {a.status === "requested" ? (
@@ -548,11 +540,11 @@ export default function ReceptionDesk({
                               )
                             }
                           >
-                            Confirm appointment
+                            Confirm
                           </button>
                         ) : a.status === "confirmed" &&
                           a.date === today() &&
-                          !a.checkedInAt ? (
+                          !a.checkedInAt && !bill ? (
                           <button
                             disabled={busy}
                             onClick={() =>
@@ -561,7 +553,7 @@ export default function ReceptionDesk({
                           >
                             Mark arrived
                           </button>
-                        ) : due > 0 ? (
+                        ) : bill && due > 0 ? (
                           <button
                             disabled={busy}
                             onClick={() =>
@@ -572,7 +564,7 @@ export default function ReceptionDesk({
                               })
                             }
                           >
-                            Collect {inr(due)}
+                            Collect Payment
                           </button>
                         ) : !bill &&
                           ["confirmed", "consulting", "completed"].includes(
@@ -607,6 +599,8 @@ export default function ReceptionDesk({
                         <details className="row-actions-menu">
                           <summary>More</summary>
                           <div className="row-actions-popover">
+                            {bill && a.status==="confirmed" && a.date===today() && !a.checkedInAt && <button type="button" disabled={busy} onClick={()=>update("queue/"+a._id+"/check-in",{})}>Mark arrived</button>}
+                            {!bill && a.status==="confirmed" && a.date===today() && !a.checkedInAt && <button type="button" disabled={busy} onClick={()=>setEditing({id:a._id,kind:"create",values:full(total)})}>Create bill</button>}
                             {bill && (
                               <button
                                 type="button"
@@ -840,6 +834,7 @@ export default function ReceptionDesk({
           ))}
         </section>
       )}
+      </div><div className="reception-side"><section className="panel reception-schedule"><h2><ModuleIcon name="appointments"/> Today's schedule</h2><div className="schedule-date"><button type="button" className="secondary" aria-label="Previous schedule day" onClick={()=>shiftDay(-1)}>‹</button><input aria-label="Schedule date" type="date" value={scheduleDay} onChange={e=>{if(e.target.value)setScheduleDay(e.target.value)}}/><button type="button" className="secondary" aria-label="Next schedule day" onClick={()=>shiftDay(1)}>›</button></div>{[["All appointments","all","appointments"],["Pending confirmation","requested","notifications"],["Confirmed","confirmed","patients"],["In consultation","consulting","prescriptions"],["Completed","completed","enrollments"]].map(([label,status,icon])=><button key={status} className="schedule-item" type="button" onClick={()=>{resetFilters();setDateFilter(scheduleDay);setVisitFilter(status)}}><span><ModuleIcon name={icon}/>{label}</span><strong>{status==="all"?schedule.length:counts(schedule,status)}</strong></button>)}<small>Counts from loaded appointments.</small></section><section className="panel reception-quick"><h2>Quick actions</h2><div className="reception-quick-grid">{[["Register patient","patients",()=>{setFormOpen(true);document.querySelector(".reception-toolbar")?.scrollIntoView({block:"start",behavior:"smooth"})}],["Patient directory","appointments",()=>navigate("patients")],["Patient queue","queue",()=>navigate("queue")],["Create billing","bills",()=>navigate("bills")]].map(([label,icon,action])=><button type="button" key={label} onClick={action}><ModuleIcon name={icon}/><span>{label}</span></button>)}</div></section></div></div>
       {registration && (
         <PaymentDialog
           title="Confirm consultation payment"
@@ -884,6 +879,6 @@ export default function ReceptionDesk({
           onDownload={download}
         />
       )}
-    </>
+    </div>
   );
 }
