@@ -526,7 +526,7 @@ function App() {
                   rows={rows}
                   doctors={doctors}
                 />
-                <RecordDirectory
+                {view !== "patients" && <RecordDirectory
                   key={view}
                   session={session}
                   api={api}
@@ -544,7 +544,7 @@ function App() {
                       setRows(await api("appointments", session.token));
                     })
                   }
-                />
+                />}
               </>
             )}
           </main>
