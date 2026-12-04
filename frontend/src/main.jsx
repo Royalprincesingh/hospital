@@ -463,7 +463,6 @@ function App() {
             ) : view === "appointments" &&
               ["admin", "receptionist"].includes(session.user.role) ? (
               <ReceptionDesk
-                navigate={go}
                 session={session}
                 api={api}
                 rows={rows}

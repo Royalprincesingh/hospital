@@ -175,7 +175,6 @@ export default function ReceptionDesk({
   rows,
   doctors,
   refresh,
-  navigate,
 }) {
   const token = session.token,
     [doctor, setDoctor] = useState(""),
@@ -185,7 +184,6 @@ export default function ReceptionDesk({
     [dateFilter,setDateFilter]=useState(""),
     [doctorFilter,setDoctorFilter]=useState("all"),
     [visitFilter,setVisitFilter]=useState("all"),
-    [scheduleDay,setScheduleDay]=useState(today),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false),
@@ -332,9 +330,7 @@ export default function ReceptionDesk({
   );
   const todays=rows.filter(a=>a.date===today());
   const counts=(list,status)=>list.filter(a=>a.status===status).length;
-  const schedule=rows.filter(a=>a.date===scheduleDay);
   const resetFilters=()=>{setQuery("");setDateFilter("");setDoctorFilter("all");setVisitFilter("all");setPaymentFilter("all")};
-  const shiftDay=delta=>{const d=new Date(scheduleDay+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+delta);setScheduleDay(d.toISOString().slice(0,10))};
   const exportRows=()=>{const csvCell=value=>{let v=String(value??"");if(/^[\s]*[=+@-]/.test(v)||/^[\t\r\n]/.test(v))v="'"+v;return '"'+v.replaceAll('"','""')+'"'};const data=[["Patient","UHID","Appointment","Doctor","Date","Token","Fee (INR)","Received (INR)","Due (INR)","Payment","Visit status"],...filtered.map(a=>{const fee=a.consultationBill?.amountPaise??a.feePaise,received=sum(a.consultationBill);return [a.patient?.name,recordId(a.patient,"UHID-"),recordId(a,"APT-"),a.doctor?.name,a.date,a.token,fee/100,received/100,(fee-received)/100,paymentStatus(a),a.status]})].map(row=>row.map(csvCell).join(",")).join("\r\n");const url=URL.createObjectURL(new Blob(["\uFEFF",data],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download="appointments-"+(dateFilter||"loaded")+".csv";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)};
   return (
     <div className="reception-redesign">
@@ -834,7 +830,7 @@ export default function ReceptionDesk({
           ))}
         </section>
       )}
-      </div><div className="reception-side"><section className="panel reception-schedule"><h2><ModuleIcon name="appointments"/> Today's schedule</h2><div className="schedule-date"><button type="button" className="secondary" aria-label="Previous schedule day" onClick={()=>shiftDay(-1)}>‹</button><input aria-label="Schedule date" type="date" value={scheduleDay} onChange={e=>{if(e.target.value)setScheduleDay(e.target.value)}}/><button type="button" className="secondary" aria-label="Next schedule day" onClick={()=>shiftDay(1)}>›</button></div>{[["All appointments","all","appointments"],["Pending confirmation","requested","notifications"],["Confirmed","confirmed","patients"],["In consultation","consulting","prescriptions"],["Completed","completed","enrollments"]].map(([label,status,icon])=><button key={status} className="schedule-item" type="button" onClick={()=>{resetFilters();setDateFilter(scheduleDay);setVisitFilter(status)}}><span><ModuleIcon name={icon}/>{label}</span><strong>{status==="all"?schedule.length:counts(schedule,status)}</strong></button>)}<small>Counts from loaded appointments.</small></section><section className="panel reception-quick"><h2>Quick actions</h2><div className="reception-quick-grid">{[["Register patient","patients",()=>{setFormOpen(true);document.querySelector(".reception-toolbar")?.scrollIntoView({block:"start",behavior:"smooth"})}],["Patient directory","appointments",()=>navigate("patients")],["Patient queue","queue",()=>navigate("queue")],["Create billing","bills",()=>navigate("bills")]].map(([label,icon,action])=><button type="button" key={label} onClick={action}><ModuleIcon name={icon}/><span>{label}</span></button>)}</div></section></div></div>
+      </div></div>
       {registration && (
         <PaymentDialog
           title="Confirm consultation payment"
