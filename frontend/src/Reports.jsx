@@ -1,3 +1,4 @@
+import RecentConsultations from "./RecentConsultations.jsx";
 import DashboardInsights from "./DashboardInsights.jsx";
 import { recordId, prefixes } from "./recordId.js";
 import { ModuleIcon } from "./Visuals.jsx";
@@ -205,19 +206,21 @@ export function DashboardV2({ session, api, modules = [], navigate }) {
   const [stats, setStats] = useState(null),
     [alerts, setAlerts] = useState([]),
     [trends,setTrends]=useState(null),
+    [recent,setRecent]=useState(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const refresh = async () => {
     setBusy(true);
     setError("");
     try {
-      const [summary, attention, trend] = await Promise.all([
+      const [summary, attention, trend, appointments] = await Promise.all([
         api("dashboard", session.token),
         api("notifications", session.token),
         api("dashboard-trends",session.token),
+        ["admin","receptionist"].includes(session.user.role)?api("appointments",session.token):Promise.resolve(null),
       ]);
       setStats(summary);
-      setAlerts(attention);setTrends(trend);
+      setAlerts(attention);setTrends(trend);setRecent(appointments);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -230,11 +233,12 @@ export function DashboardV2({ session, api, modules = [], navigate }) {
       api("dashboard", session.token),
       api("notifications", session.token),
         api("dashboard-trends",session.token),
+        ["admin","receptionist"].includes(session.user.role)?api("appointments",session.token):Promise.resolve(null),
     ])
-      .then(([summary, attention, trend]) => {
+      .then(([summary, attention, trend, appointments]) => {
         if (live) {
           setStats(summary);
-          setAlerts(attention);setTrends(trend);
+          setAlerts(attention);setTrends(trend);setRecent(appointments);
         }
       })
       .catch((e) => {
@@ -350,6 +354,7 @@ export function DashboardV2({ session, api, modules = [], navigate }) {
         );
       })()}
       {trends&&<DashboardInsights trends={trends}/>}
+      {recent&&<RecentConsultations rows={recent} onViewAll={()=>navigate("appointments")}/>}
       <section className="panel dashboard-alert-panel"><div className="section-heading"><div><h2>Needs attention</h2><p>Live alerts for your role.</p></div>{modules.includes("notifications")&&<button className="secondary" type="button" onClick={()=>navigate("notifications")}>All notifications</button>}</div>{stats&&alerts.length===0&&<p className="dashboard-clear">No urgent operational alerts.</p>}      {alerts.length > 0 && (
         <div className="dashboard-alert-list">
           {alerts.map((item) => (
