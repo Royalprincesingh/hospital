@@ -175,7 +175,6 @@ export default function ReceptionDesk({
   rows,
   doctors,
   refresh,
-  navigate,
 }) {
   const token = session.token,
     [doctor, setDoctor] = useState(""),
@@ -185,7 +184,6 @@ export default function ReceptionDesk({
     [dateFilter,setDateFilter]=useState(""),
     [doctorFilter,setDoctorFilter]=useState("all"),
     [visitFilter,setVisitFilter]=useState("all"),
-    [scheduleDay,setScheduleDay]=useState(today),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false),
@@ -332,9 +330,7 @@ export default function ReceptionDesk({
   );
   const todays=rows.filter(a=>a.date===today());
   const counts=(list,status)=>list.filter(a=>a.status===status).length;
-  const schedule=rows.filter(a=>a.date===scheduleDay);
   const resetFilters=()=>{setQuery("");setDateFilter("");setDoctorFilter("all");setVisitFilter("all");setPaymentFilter("all")};
-  const shiftDay=delta=>{const d=new Date(scheduleDay+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+delta);setScheduleDay(d.toISOString().slice(0,10))};
   const exportRows=()=>{const csvCell=value=>{let v=String(value??"");if(/^[\s]*[=+@-]/.test(v)||/^[\t\r\n]/.test(v))v="'"+v;return '"'+v.replaceAll('"','""')+'"'};const data=[["Patient","UHID","Appointment","Doctor","Date","Token","Fee (INR)","Received (INR)","Due (INR)","Payment","Visit status"],...filtered.map(a=>{const fee=a.consultationBill?.amountPaise??a.feePaise,received=sum(a.consultationBill);return [a.patient?.name,recordId(a.patient,"UHID-"),recordId(a,"APT-"),a.doctor?.name,a.date,a.token,fee/100,received/100,(fee-received)/100,paymentStatus(a),a.status]})].map(row=>row.map(csvCell).join(",")).join("\r\n");const url=URL.createObjectURL(new Blob(["\uFEFF",data],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download="appointments-"+(dateFilter||"loaded")+".csv";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)};
   return (
     <div className="reception-redesign">
