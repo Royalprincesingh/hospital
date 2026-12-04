@@ -1,3 +1,4 @@
+import {recommendedPackages} from './packageSelections.js';
 import {readFile} from 'node:fs/promises';import path from 'node:path';
 import {formatRecordId} from './recordSequence.js';
 import {allocateBillReferences,formatBillReference} from './billReferences.js';
@@ -18,16 +19,16 @@ export async function issueBill(b,actor,fail,existingSession){
  // Serialize issuance and cancellation by updating the same doctor lock.
  await User.updateOne({_id:a.doctor},{$inc:{bookingVersion:1}},{session});if(!a.token){a.token=await nextDoctorToken(a.doctor,a.date,session);await a.save({session})}
  const patient=await Patient.findById(a.patient).session(session);const doctor=await User.findById(a.doctor).session(session);if(!patient||!doctor)throw fail(409,'Patient or doctor unavailable');
- let amountPaise=a.feePaise,description='Doctor consultation',packageTerms;
- if(b.kind==='package'){const p=await Prescription.findOne({appointment:a.id}).populate('package').session(session);if(!p?.package)throw fail(400,'No prescribed package');amountPaise=p.package.pricePaise;description=p.package.name;packageTerms={durationDays:p.package.durationDays,includedMedicines:p.package.includedMedicines.map(m=>({medicine:m.medicine,quantity:m.quantity}))}}
+ let amountPaise=a.feePaise,description='Doctor consultation',packageTerms,packageId;if(b.kind==='consultation'&&b.packageId)throw fail(400,'Package not applicable to consultation');
+ if(b.kind==='package'){const p=await Prescription.findOne({appointment:a.id}).populate('package').session(session);const choices=recommendedPackages(p);if(!choices.length)throw fail(400,'No prescribed package');if(!b.packageId&&choices.length!==1)throw fail(400,'Select the treatment package to bill');const selected=choices.find(x=>String(x.packageId)===String(b.packageId||choices[0].packageId));if(!selected)throw fail(400,'Package was not prescribed');packageId=selected.packageId;amountPaise=selected.pricePaise;description=selected.name;packageTerms={durationDays:selected.durationDays,includedMedicines:selected.includedMedicines.map(m=>({medicine:m.medicine,quantity:m.quantity}))}}
  if(b.payments.reduce((s,p)=>s+p.amountPaise,0)>amountPaise)throw fail(400,'Overpayment');
- if(await Bill.exists({appointment:a.id,kind:b.kind}).session(session))throw fail(409,'Bill already exists');
+ if(await Bill.exists({appointment:a.id,kind:b.kind,...(packageId?{$or:[{packageId},{packageId:{$exists:false}},{packageId:null}]}:{})}).session(session))throw fail(409,'Bill already exists');
  const cfg=await BillingConfig.findOne({key:'primary'}).session(session),site=await HospitalSettings.findOne({key:'primary'}).session(session);
  const prefix=b.kind==='package'?'package':'consultation';const exempt=Boolean(cfg?.approvalConfirmed&&cfg?.[prefix+'Exempt']&&cfg?.gstin&&cfg?.[prefix+'Code']&&cfg?.[prefix+'Reference']);const documentType=exempt?'bill-of-supply':'internal',issuedDate=today();
  const counter=await BillingCounter.findOneAndUpdate({key:documentType+'-'+financialYear(issuedDate)},{$inc:{value:1}},{upsert:true,new:true,session});
  const documentNumber=billNumber(documentType,issuedDate,counter.value);
  const billReference=await allocateBillReferences(1,session);
- const [bill]=await Bill.create([{billReference,appointment:a.id,kind:b.kind,patient:a.patient,description,amountPaise,packageTerms,payments:b.payments.filter(p=>p.amountPaise>0).map(p=>({...p,receivedBy:actor})),issuedBy:actor,documentNumber,documentType,issuedDate,supplierSnapshot:{name:cfg?.supplierName||site?.hospitalName||'Hospital OS',address:cfg?.address||site?.address||'',phone:cfg?.phone||site?.phone||'',gstin:cfg?.gstin||'',logo:cfg?.logo??(logoPath.test(site?.logo||'')?site.logo:'')},patientSnapshot:{recordNumber:patient.recordNumber,name:patient.name,age:patient.age,mobile:patient.mobile,address:patient.address,gstin:b.recipientGSTIN||''},doctorName:doctor.name,serviceCode:exempt?cfg[prefix+'Code']:'',exemptionReference:exempt?cfg[prefix+'Reference']:''}],{session});
+ const [bill]=await Bill.create([{billReference,appointment:a.id,kind:b.kind,packageId,patient:a.patient,description,amountPaise,packageTerms,payments:b.payments.filter(p=>p.amountPaise>0).map(p=>({...p,receivedBy:actor})),issuedBy:actor,documentNumber,documentType,issuedDate,supplierSnapshot:{name:cfg?.supplierName||site?.hospitalName||'Hospital OS',address:cfg?.address||site?.address||'',phone:cfg?.phone||site?.phone||'',gstin:cfg?.gstin||'',logo:cfg?.logo??(logoPath.test(site?.logo||'')?site.logo:'')},patientSnapshot:{recordNumber:patient.recordNumber,name:patient.name,age:patient.age,mobile:patient.mobile,address:patient.address,gstin:b.recipientGSTIN||''},doctorName:doctor.name,serviceCode:exempt?cfg[prefix+'Code']:'',exemptionReference:exempt?cfg[prefix+'Reference']:''}],{session});
  return bill;
  };return existingSession?issue(existingSession):mongoose.connection.transaction(issue);
 }
