@@ -191,10 +191,6 @@ export function WorkspaceNavigation({
 export function WorkspaceHeading({ view, user }) {
   return (
     <div className="page-heading">
-      <span className="breadcrumb">
-        {user.role.toUpperCase()} DESK <span aria-hidden="true">/</span>{" "}
-        {view === "dashboard" ? "HOME" : title(view).toUpperCase()}
-      </span>
       <h1>{view === "dashboard" ? "Dashboard" : title(view)}</h1>
       {view !== "dashboard" && (
         <p>{descriptions[view] || "View and manage your hospital records."}</p>
