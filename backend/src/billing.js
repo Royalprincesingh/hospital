@@ -5,8 +5,8 @@ const gstin=z.string().trim().toUpperCase().regex(/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z
 const configSchema=z.object({supplierName:z.string().trim().min(1).max(160),address:z.string().trim().min(1).max(500),phone:z.string().trim().max(50),gstin,consultationExempt:z.boolean(),consultationCode:z.string().regex(/^([0-9]{4,8})?$/),consultationReference:z.string().trim().max(200),packageExempt:z.boolean(),packageCode:z.string().regex(/^([0-9]{4,8})?$/),packageReference:z.string().trim().max(200),approvalConfirmed:z.boolean()}).superRefine((b,ctx)=>{for(const k of ['consultation','package'])if(b[k+'Exempt']&&(!b.gstin||!b.approvalConfirmed||!b[k+'Code']||!b[k+'Reference']))ctx.addIssue({code:'custom',message:'Confirmed GSTIN, exemption reference and service code required',path:[k+'Exempt']})});
 export function financialYear(day){const year=Number(day.slice(0,4))-(Number(day.slice(5,7))<4?1:0);return String(year).slice(-2)+String(year+1).slice(-2)}
 export function billNumber(type,day,n){if(!Number.isInteger(n)||n<1||n>9999999)throw Error('Billing sequence exhausted');return (type==='bill-of-supply'?'BOS':'REC')+'-'+financialYear(day)+'-'+String(n).padStart(7,'0')}
-export async function issueBill(b,actor,fail){
- return mongoose.connection.transaction(async session=>{
+export async function issueBill(b,actor,fail,existingSession){
+ const issue=async session=>{
  const a=await Appointment.findById(b.appointment).session(session);
  if(!a||!['confirmed','consulting','completed'].includes(a.status))throw fail(409,'Appointment not confirmed');
  // Serialize issuance and cancellation by updating the same doctor lock.
@@ -22,7 +22,7 @@ export async function issueBill(b,actor,fail){
  const documentNumber=billNumber(documentType,issuedDate,counter.value);
  const [bill]=await Bill.create([{appointment:a.id,kind:b.kind,patient:a.patient,description,amountPaise,packageTerms,payments:b.payments.filter(p=>p.amountPaise>0).map(p=>({...p,receivedBy:actor})),issuedBy:actor,documentNumber,documentType,issuedDate,supplierSnapshot:{name:cfg?.supplierName||site?.hospitalName||'Hospital OS',address:cfg?.address||site?.address||'',phone:cfg?.phone||site?.phone||'',gstin:cfg?.gstin||''},patientSnapshot:{name:patient.name,age:patient.age,mobile:patient.mobile,address:patient.address,gstin:b.recipientGSTIN||''},doctorName:doctor.name,serviceCode:exempt?cfg[prefix+'Code']:'',exemptionReference:exempt?cfg[prefix+'Reference']:''}],{session});
  return bill;
- });
+ };return existingSession?issue(existingSession):mongoose.connection.transaction(issue);
 }
 export function mountBilling(app,{auth,fail,id}){
  app.get('/api/billing-settings',auth('admin'),async(_,res)=>{const c=await BillingConfig.findOne({key:'primary'}).lean(),site=await HospitalSettings.findOne({key:'primary'}).lean();const base={supplierName:site?.hospitalName||'Hospital OS',address:site?.address||'',phone:site?.phone||'',gstin:'',consultationExempt:false,consultationCode:'',consultationReference:'',packageExempt:false,packageCode:'',packageReference:'',approvalConfirmed:false};res.json({...base,...Object.fromEntries(Object.keys(base).filter(k=>c?.[k]!==undefined).map(k=>[k,c[k]]))})});
