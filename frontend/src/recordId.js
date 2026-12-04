@@ -1,0 +1,2 @@
+export function recordId(record,prefix=''){return Number.isSafeInteger(record?.recordNumber)&&record.recordNumber>=0?prefix+String(record.recordNumber).padStart(3,'0'):'Not assigned'}
+export const prefixes={users:'STF-',patients:'UHID-',appointments:'APT-',prescriptions:'RX-',diseases:'DIS-',packages:'PKG-',medicines:'MED-',suppliers:'SUP-',purchases:'PUR-','stock-ledger':'STK-','pharmacy-returns':'RET-',enrollments:'ENR-',expenses:'EXP-','admin-audit':'AUD-'};
