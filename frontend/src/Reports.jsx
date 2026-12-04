@@ -1,3 +1,4 @@
+import DashboardInsights from "./DashboardInsights.jsx";
 import { recordId, prefixes } from "./recordId.js";
 import { ModuleIcon } from "./Visuals.jsx";
 import React, { useEffect, useState } from "react";
@@ -203,18 +204,20 @@ export function Dashboard({ session, api, modules = [], navigate }) {
 export function DashboardV2({ session, api, modules = [], navigate }) {
   const [stats, setStats] = useState(null),
     [alerts, setAlerts] = useState([]),
+    [trends,setTrends]=useState(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const refresh = async () => {
     setBusy(true);
     setError("");
     try {
-      const [summary, attention] = await Promise.all([
+      const [summary, attention, trend] = await Promise.all([
         api("dashboard", session.token),
         api("notifications", session.token),
+        api("dashboard-trends",session.token),
       ]);
       setStats(summary);
-      setAlerts(attention);
+      setAlerts(attention);setTrends(trend);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -226,11 +229,12 @@ export function DashboardV2({ session, api, modules = [], navigate }) {
     Promise.all([
       api("dashboard", session.token),
       api("notifications", session.token),
+        api("dashboard-trends",session.token),
     ])
-      .then(([summary, attention]) => {
+      .then(([summary, attention, trend]) => {
         if (live) {
           setStats(summary);
-          setAlerts(attention);
+          setAlerts(attention);setTrends(trend);
         }
       })
       .catch((e) => {
@@ -273,7 +277,8 @@ export function DashboardV2({ session, api, modules = [], navigate }) {
     packages: "enrollments",
   };
   return (
-    <div className="compact-dashboard">
+    <div className="compact-dashboard dashboard-redesign">
+      <section className="dashboard-banner"><div><small>HOSPITAL WORKSPACE</small><h2>Welcome, {session.user.name}</h2><p>Your daily hospital operations, all in one place.</p></div><div className="dashboard-banner-date"><ModuleIcon name="appointments"/><span>Hospital date · IST<strong>{new Date().toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"long",year:"numeric"})}</strong></span></div><svg className="dashboard-banner-art" viewBox="0 0 240 100" aria-hidden="true"><circle cx="160" cy="50" r="70" fill="#c5edf1"/><rect x="53" y="18" width="126" height="83" rx="8" fill="#fff" stroke="#94c9d7"/><path d="M115 29v24m-12-12h24" stroke="#087e92" strokeWidth="6" strokeLinecap="round"/><path d="M67 65h98M67 77h98M67 89h57" stroke="#a7d7e2" strokeWidth="4" strokeLinecap="round"/><rect x="172" y="49" width="45" height="52" rx="5" fill="#e9f8fc" stroke="#94c9d7"/><path d="M181 64h26m-19-8v16m12-16v16m-19 10h26" stroke="#087e92" strokeWidth="2"/></svg></section>
       <section className="panel dashboard-shortcuts">
         <div className="section-heading">
           <div>
@@ -307,25 +312,6 @@ export function DashboardV2({ session, api, modules = [], navigate }) {
           ))}
         </div>
       </section>
-      {alerts.length > 0 && (
-        <section className="panel compact-alerts" aria-label="Needs attention">
-          {alerts.map((item) => (
-            <button
-              type="button"
-              className="attention-row"
-              key={item.type}
-              onClick={() =>
-                alertTarget[item.type] && navigate(alertTarget[item.type])
-              }
-              disabled={!alertTarget[item.type]}
-            >
-              <span className="attention-count">{item.count}</span>
-              <strong>{item.description}</strong>
-              <span aria-hidden="true">→</span>
-            </button>
-          ))}
-        </section>
-      )}
       {stats && (() => {
         const meta = {
           "Appointments today": { icon: "appointments", tone: "blue", hint: "Scheduled for today" },
@@ -363,6 +349,27 @@ export function DashboardV2({ session, api, modules = [], navigate }) {
           </section>
         );
       })()}
+      {trends&&<DashboardInsights trends={trends}/>}
+      <section className="panel dashboard-alert-panel"><div className="section-heading"><div><h2>Needs attention</h2><p>Live alerts for your role.</p></div>{modules.includes("notifications")&&<button className="secondary" type="button" onClick={()=>navigate("notifications")}>All notifications</button>}</div>{stats&&alerts.length===0&&<p className="dashboard-clear">No urgent operational alerts.</p>}      {alerts.length > 0 && (
+        <div className="dashboard-alert-list">
+          {alerts.map((item) => (
+            <button
+              type="button"
+              className="attention-row"
+              key={item.type}
+              onClick={() =>
+                alertTarget[item.type] && navigate(alertTarget[item.type])
+              }
+              disabled={!alertTarget[item.type]||!modules.includes(alertTarget[item.type])}
+            >
+              <span className="attention-count">{item.count}</span>
+              <strong>{item.description}</strong>
+              <span aria-hidden="true">→</span>
+            </button>
+          ))}
+        </div>
+      )}
+</section>
     </div>
   );
 }
