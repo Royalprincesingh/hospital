@@ -159,20 +159,6 @@ export function WorkspaceNavigation({
           {compact ? "»" : "«"}
         </button>
       </div>
-      <div className="workspace-brand">
-        <span className="user-avatar">
-          {user.name?.trim().charAt(0).toUpperCase() || "S"}
-        </span>
-        <div>
-          <h3>{user.name}</h3>
-          <small>
-            {user.role}
-            {Number.isSafeInteger(user.recordNumber)
-              ? " · " + recordId(user, "STF-")
-              : ""}
-          </small>
-        </div>
-      </div>
       <div id="hospital-nav-list" className="sidebar-nav-list">
         <div className="nav-group">
           <span className="nav-group-title">Overview</span>
@@ -184,6 +170,20 @@ export function WorkspaceNavigation({
             {items.map(item)}
           </div>
         ))}
+      </div>
+      <div className="workspace-brand sidebar-profile">
+        <span className="user-avatar" title={user.name}>
+          {user.name?.trim().charAt(0).toUpperCase() || "S"}
+        </span>
+        <div>
+          <h3>{user.name}</h3>
+          <small>
+            {user.role}
+            {Number.isSafeInteger(user.recordNumber)
+              ? " · " + recordId(user, "STF-")
+              : ""}
+          </small>
+        </div>
       </div>
     </aside>
   );
