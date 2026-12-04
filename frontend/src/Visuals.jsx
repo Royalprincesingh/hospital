@@ -1,5 +1,5 @@
 import React from 'react';
-export function BrandMark(){return <span className="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M16 7v18M7 16h18" stroke="currentColor" strokeWidth="5" strokeLinecap="round"/><path d="M23 5h4v4" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg></span>}
+export function BrandMark(){return <span className="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M16 7v18M7 16h18" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round"/><path d="M23 5h4v4" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg></span>}
 const paths={
  dashboard:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
  queue:'M4 6h16M4 12h16M4 18h10',

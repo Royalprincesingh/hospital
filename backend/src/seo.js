@@ -1,13 +1,6 @@
-import {readFile} from 'node:fs/promises';import path from 'node:path';import {HospitalSettings,User} from './models.js';
-const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const origin=()=>{try{const u=new URL(process.env.PUBLIC_SITE_URL||'');return u.protocol==='https:'&&!u.username&&!u.password?u.origin:''}catch{return ''}};
+import {readFile} from 'node:fs/promises';import path from 'node:path';
 export function mountSEO(app,dir){
- app.get('/robots.txt',(_,res)=>res.type('text/plain').send('User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /?display=\n'+(origin()?'Sitemap: '+origin()+'/sitemap.xml\n':'')));
- app.get('/sitemap.xml',(_,res)=>{if(!origin())return res.status(404).end();res.type('application/xml').send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>'+esc(origin()+'/')+'</loc></url></urlset>')});
- app.get('/',async(req,res)=>{const raw=await readFile(path.join(dir,'index.html'),'utf8');if(req.query.display){res.set('X-Robots-Tag','noindex');return res.send(raw)}const s=await HospitalSettings.findOne({key:'primary'}).lean()||{};const doctors=await User.find({role:'doctor',active:true,publicProfile:{$ne:false}}).select('name department qualification').limit(100).lean();const title=s.seoTitle||s.hospitalName||'Hospital OS',desc=s.seoDescription||s.heroDescription||'Hospital appointments and healthcare services.',base=origin();
- const schema={'@context':'https://schema.org','@type':'Hospital',name:s.hospitalName||'Hospital OS',...(s.address?{address:{'@type':'PostalAddress',streetAddress:s.address}}:{}),...(s.phone?{telephone:s.phone}:{}),...(base?{url:base+'/'}:{}),...(base&&s.logo?{logo:base+s.logo}:{})};
- const ld=JSON.stringify(schema).replace(/</g,'\\u003c');
- const meta='<meta name="description" content="'+esc(desc)+'"><meta property="og:title" content="'+esc(title)+'"><meta property="og:description" content="'+esc(desc)+'">'+(base?'<link rel="canonical" href="'+esc(base+'/')+'"><meta property="og:url" content="'+esc(base+'/')+'">':'')+'<script type="application/ld+json">'+ld+'</script>';
- const content='<main><h1>'+esc(s.heroTitle||title)+'</h1><p>'+esc(s.heroDescription||desc)+'</p><h2>'+esc(s.hospitalName||title)+'</h2><p>'+esc(s.about)+'</p><h2>Our services</h2>'+ (s.services||[]).map(x=>'<section><h3>'+esc(x.title)+'</h3><p>'+esc(x.description)+'</p></section>').join('')+'<h2>Our doctors</h2>'+doctors.map(d=>'<p>'+esc(d.name)+' — '+esc(d.department)+' '+esc(d.qualification)+'</p>').join('')+'<h2>Contact</h2><p>'+esc(s.address)+' '+esc(s.phone)+'</p></main>';
- res.send(raw.replace(/<title>[\s\S]*?<\/title>/,()=>'<title>'+esc(title)+'</title>').replace('</head>',()=>meta+'</head>').replace('<div id="root"></div>',()=>'<div id="root">'+content+'</div>'))});
+ app.get('/robots.txt',(_,res)=>res.type('text/plain').send('User-agent: *\nDisallow: /\n'));
+ app.get('/sitemap.xml',(_,res)=>res.status(404).end());
+ app.get('/',async(_,res)=>{const raw=await readFile(path.join(dir,'index.html'),'utf8');res.set('X-Robots-Tag','noindex, nofollow');res.send(raw)});
 }

@@ -27,8 +27,11 @@ test('Browser smoke: website booking, five roles, all visible navigation modules
  assert.equal(await page.getByRole('heading',{name:'Book an appointment',exact:true}).count(),0);
  assert.equal(await page.getByRole('heading',{name:'Our doctors',exact:true}).count(),0);
  const date=new Date();date.setUTCDate(date.getUTCDate()+2);const day=date.toISOString().slice(0,10),patient='Browser patient '+suffix;
- const slotList=await (await fetch(base+'/api/slots?doctor='+users.doctor.id+'&date='+day)).json();assert.ok(slotList.slots.length,'Doctor slot available');
- const booked=await fetch(base+'/api/appointments',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({patient:{name:patient,age:32,mobile:'0000000000',address:'Synthetic test only'},doctor:users.doctor.id,date:day,slot:slotList.slots[0].slot})});
+ assert.equal((await fetch(base+'/api/doctors')).status,401);
+ assert.equal((await fetch(base+'/api/slots?doctor='+users.doctor.id+'&date='+day)).status,401);
+ const recAuth=await (await fetch(base+'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:users.receptionist.email,password})})).json();
+ const slotList=await (await fetch(base+'/api/slots?doctor='+users.doctor.id+'&date='+day,{headers:{Authorization:'Bearer '+recAuth.token}})).json();assert.ok(slotList.slots.length,'Doctor slot available');
+ const booked=await fetch(base+'/api/appointments',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+recAuth.token},body:JSON.stringify({patient:{name:patient,age:32,mobile:'0000000000',address:'Synthetic test only'},doctor:users.doctor.id,date:day,slot:slotList.slots[0].slot})});
  assert.equal(booked.status,201,'Appointment seeded');
  const login=async role=>{await page.getByRole('heading',{name:'Staff Login',exact:true}).waitFor();await page.getByLabel('Email',{exact:true}).fill(users[role].email);await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.getByRole('heading',{name:'Welcome, '+users[role].name,exact:true}).waitFor()};
  const assertLayout=async label=>{for(const width of [320,390,768,1024,1440]){await page.setViewportSize({width,height:900});const size=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,client:document.documentElement.clientWidth}));assert.ok(size.scroll<=size.client+1,label+' viewport '+width+' overflow: '+JSON.stringify(size))}};
