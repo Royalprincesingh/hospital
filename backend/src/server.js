@@ -1,3 +1,4 @@
+import {backfillBillReferences} from './billReferences.js';
 import {nextDoctorToken} from './tokens.js';
 import {createHash} from 'node:crypto';
 import 'dotenv/config';
@@ -71,5 +72,5 @@ mountScheduling(app,{auth,fail,date,id});
 app.use('/api',(_,res)=>res.status(404).json({error:'Endpoint not found'}));
 const frontendDir=fileURLToPath(new URL('../../frontend/dist/',import.meta.url));if(existsSync(path.join(frontendDir,'index.html'))){mountSEO(app,frontendDir);app.get('/index.html',(_,res)=>res.redirect(301,'/'));app.use(express.static(frontendDir,{index:false}))}
 app.use((err,req,res,next)=>{const status=err instanceof ZodError?400:err.code===11000?409:err.status||500;res.status(status).json({error:status===500?'Internal server error':err instanceof ZodError?'Invalid input':err.code===11000?'Duplicate record':err.message})});
-await mongoose.connect(MONGO_URI);await Promise.all([User,Patient,Appointment,Disease,TreatmentPackage,Medicine,Prescription,Bill,Dispense,Supplier,StockMovement,Purchase,Enrollment,Expense,HospitalSettings,AdminAudit,BillingConfig,BillingCounter,TokenCounter,PharmacyReturn].map(m=>m.init()));const listener=app.listen(Number(process.env.PORT)||5000,process.env.HOST||'127.0.0.1');
+await mongoose.connect(MONGO_URI);await Promise.all([User,Patient,Appointment,Disease,TreatmentPackage,Medicine,Prescription,Bill,Dispense,Supplier,StockMovement,Purchase,Enrollment,Expense,HospitalSettings,AdminAudit,BillingConfig,BillingCounter,TokenCounter,PharmacyReturn].map(m=>m.init()));await backfillBillReferences();const listener=app.listen(Number(process.env.PORT)||5000,process.env.HOST||'127.0.0.1');
 for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>{listener.close(async()=>{await mongoose.disconnect();process.exit(0)});setTimeout(()=>process.exit(1),10000).unref()});
