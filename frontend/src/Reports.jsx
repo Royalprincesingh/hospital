@@ -1,3 +1,4 @@
+import "./dashboard-metrics.css";
 import RecentConsultations from "./RecentConsultations.jsx";
 import DashboardInsights from "./DashboardInsights.jsx";
 import { recordId, prefixes } from "./recordId.js";
@@ -327,7 +328,7 @@ export function DashboardV2({ session, api, modules = [], navigate }) {
           "Expired batches": { icon: "pharmacy-returns", tone: "danger", hint: "Past expiry date" },
         };
         return (
-          <section className="compact-metrics" aria-label="Today's summary">
+          <section className="compact-metrics hospital-kpi-grid" aria-label="Today's summary">
             {Object.entries(stats).map(([label, value]) => {
               const info = meta[label] || { icon: "reports", tone: "blue", hint: "Today's count" };
               const activeAlert = (info.tone === "warn" || info.tone === "danger") && value > 0;
@@ -335,11 +336,11 @@ export function DashboardV2({ session, api, modules = [], navigate }) {
                 ? (activeAlert ? info.tone : "neutral")
                 : info.tone;
               return (
-                <article key={label} className={"compact-metric-card tone-" + toneClass}>
-                  <div className="compact-metric-top">
+                <article key={label} className={"compact-metric-card hospital-kpi-card tone-" + toneClass}>
+                  <div className="compact-metric-top hospital-kpi-top">
                     <span>{label.replace(" (INR)", "")}</span>
-                    <span className="compact-metric-icon" aria-hidden="true">
-                      <ModuleIcon name={info.icon} />
+                    <span className="compact-metric-icon hospital-kpi-icon" aria-hidden="true">
+                      <ModuleIcon name={info.icon} size={20} />
                     </span>
                   </div>
                   <strong>
