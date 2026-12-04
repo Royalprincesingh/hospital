@@ -23,15 +23,16 @@ test('Browser smoke: website booking, five roles, all visible navigation modules
  const context=await browser.newContext({viewport:{width:1440,height:900}}),page=await context.newPage(),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  page.on('response',r=>{if(r.url().includes('/api/')&&r.status()>=400)errors.push(r.status()+' '+r.url())});
- await page.goto(base);await page.getByRole('heading',{name:'Book an appointment',exact:true}).waitFor();
- const form=page.locator('#appointment form'),date=new Date();date.setUTCDate(date.getUTCDate()+2);const day=date.toISOString().slice(0,10),patient='Browser patient '+suffix;
- await form.getByLabel('Full name').fill(patient);await form.getByLabel('Age',{exact:true}).fill('32');await form.getByLabel('Mobile number').fill('0000000000');await form.getByLabel('Address').fill('Synthetic test only');await form.locator('select[name=doctor]').selectOption(users.doctor.id);await form.getByLabel('Appointment date').fill(day);
- await form.locator('select[name=slot] option').nth(1).waitFor({state:'attached'});await form.locator('select[name=slot]').selectOption({index:1});
- await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/appointments')&&r.request().method()==='POST'&&r.status()===201),form.getByRole('button',{name:'Request appointment'}).click()]);
- await page.getByText('Appointment requested. Reference:',{exact:false}).waitFor();
- const login=async role=>{await page.getByRole('button',{name:'Staff Login',exact:true}).click();await page.getByLabel('Email',{exact:true}).fill(users[role].email);await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.getByRole('heading',{name:'Welcome, '+users[role].name,exact:true}).waitFor()};
+ await page.goto(base);await page.getByRole('heading',{name:'Staff Login',exact:true}).waitFor();
+ assert.equal(await page.getByRole('heading',{name:'Book an appointment',exact:true}).count(),0);
+ assert.equal(await page.getByRole('heading',{name:'Our doctors',exact:true}).count(),0);
+ const date=new Date();date.setUTCDate(date.getUTCDate()+2);const day=date.toISOString().slice(0,10),patient='Browser patient '+suffix;
+ const slotList=await (await fetch(base+'/api/slots?doctor='+users.doctor.id+'&date='+day)).json();assert.ok(slotList.slots.length,'Doctor slot available');
+ const booked=await fetch(base+'/api/appointments',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({patient:{name:patient,age:32,mobile:'0000000000',address:'Synthetic test only'},doctor:users.doctor.id,date:day,slot:slotList.slots[0].slot})});
+ assert.equal(booked.status,201,'Appointment seeded');
+ const login=async role=>{await page.getByRole('heading',{name:'Staff Login',exact:true}).waitFor();await page.getByLabel('Email',{exact:true}).fill(users[role].email);await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.getByRole('heading',{name:'Welcome, '+users[role].name,exact:true}).waitFor()};
  const assertLayout=async label=>{for(const width of [320,390,768,1024,1440]){await page.setViewportSize({width,height:900});const size=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,client:document.documentElement.clientWidth}));assert.ok(size.scroll<=size.client+1,label+' viewport '+width+' overflow: '+JSON.stringify(size))}};
- await assertLayout('Public website');
+ await assertLayout('Login screen');
  const menus={admin:['queue','notifications','appointments','patients','users','diseases','packages','medicines','bills','suppliers','purchases','stock ledger','pharmacy returns','enrollments','expenses','reports','site settings','billing settings','master management','admin audit'],receptionist:['queue','notifications','appointments','patients','packages','bills','enrollments'],doctor:['queue','notifications','appointments','diseases','packages','medicines','prescriptions'],pharmacist:['notifications','medicines','prescriptions','suppliers','purchases','stock ledger','pharmacy returns'],accountant:['notifications','bills','packages','enrollments','expenses','reports']};
  const endpoint={queue:'queue?',notifications:'notifications',reports:null,'site settings':null,'billing settings':'billing-settings','master management':'masters/users'};
  for(const role of Object.keys(menus)){
