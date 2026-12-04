@@ -1,3 +1,4 @@
+import {nextDoctorToken} from './tokens.js';
 import mongoose from 'mongoose';import {z} from 'zod';import PDFDocument from 'pdfkit';
 import {Bill,Appointment,Prescription,Patient,User,BillingConfig,BillingCounter,AdminAudit,HospitalSettings} from './models.js';
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
@@ -10,7 +11,7 @@ export async function issueBill(b,actor,fail,existingSession){
  const a=await Appointment.findById(b.appointment).session(session);
  if(!a||!['confirmed','consulting','completed'].includes(a.status))throw fail(409,'Appointment not confirmed');
  // Serialize issuance and cancellation by updating the same doctor lock.
- await User.updateOne({_id:a.doctor},{$inc:{bookingVersion:1}},{session});
+ await User.updateOne({_id:a.doctor},{$inc:{bookingVersion:1}},{session});if(!a.token){a.token=await nextDoctorToken(a.doctor,a.date,session);await a.save({session})}
  const patient=await Patient.findById(a.patient).session(session);const doctor=await User.findById(a.doctor).session(session);if(!patient||!doctor)throw fail(409,'Patient or doctor unavailable');
  let amountPaise=a.feePaise,description='Doctor consultation',packageTerms;
  if(b.kind==='package'){const p=await Prescription.findOne({appointment:a.id}).populate('package').session(session);if(!p?.package)throw fail(400,'No prescribed package');amountPaise=p.package.pricePaise;description=p.package.name;packageTerms={durationDays:p.package.durationDays,includedMedicines:p.package.includedMedicines.map(m=>({medicine:m.medicine,quantity:m.quantity}))}}

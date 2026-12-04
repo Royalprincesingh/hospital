@@ -24,6 +24,7 @@ export const HospitalSettings=model('HospitalSettings',{key:{type:String,unique:
 export const AdminAudit=model('AdminAudit',{actor:ref('User'),action:{type:String,required:true},target:{type:String,required:true},targetId:String});
 
 export const BillingConfig=model('BillingConfig',{key:{type:String,unique:true,required:true},supplierName:String,address:String,phone:String,gstin:String,consultationExempt:{type:Boolean,default:false},consultationCode:String,consultationReference:String,packageExempt:{type:Boolean,default:false},packageCode:String,packageReference:String,approvalConfirmed:{type:Boolean,default:false},updatedBy:{type:Schema.Types.ObjectId,ref:'User'}});
+export const TokenCounter=model('TokenCounter',{key:{type:String,required:true,unique:true},value:{type:Number,default:0}});
 export const BillingCounter=model('BillingCounter',{key:{type:String,required:true,unique:true},value:{type:Number,default:0}});
 
 export const PharmacyReturn=model('PharmacyReturn',{kind:{type:String,enum:['patient','supplier'],required:true},dispense:{type:Schema.Types.ObjectId,ref:'Dispense'},purchase:{type:Schema.Types.ObjectId,ref:'Purchase'},medicine:ref('Medicine'),quantity:{type:Number,min:1,required:true},reason:{type:String,required:true},disposition:{type:String,enum:['quarantine','supplier-return'],required:true},reference:{type:String,required:true,unique:true},recordedBy:ref('User')});
