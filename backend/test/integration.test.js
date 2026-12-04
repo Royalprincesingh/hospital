@@ -13,6 +13,12 @@ test('synthetic five-role patient journey', {timeout:120000}, async t=>{
  await request('users',tokens.doctor,undefined,'GET',403);
  await request('patients',null,undefined,'GET',401);
  const day=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
+ const combinedPayload={patient:{name:'Combined registration '+suffix,age:31,mobile:'0000000000',address:'Synthetic test'},doctor:users.doctor.id,date:day,billing:{expectedFeePaise:50000,payments:[{amountPaise:20000,mode:'cash'},{amountPaise:10000,mode:'upi'}],reference:randomUUID()}};
+ const combined=await request('walk-in',tokens.receptionist,combinedPayload,'POST',201);const repeated=await request('walk-in',tokens.receptionist,combinedPayload,'POST',201);assert.equal(repeated.appointment._id,combined.appointment._id);assert.equal(repeated.bill._id,combined.bill._id);assert.equal(combined.bill.amountPaise,50000);assert.equal(combined.bill.payments.reduce((s,p)=>s+p.amountPaise,0),30000);
+ const listed=await request('appointments',tokens.receptionist);assert.equal(listed.find(a=>a._id===combined.appointment._id).consultationBill._id,combined.bill._id);
+ const doctorList=await request('appointments',tokens.doctor);assert.equal(doctorList.find(a=>a._id===combined.appointment._id).consultationBill,undefined);
+ await request('walk-in',tokens.receptionist,{...combinedPayload,billing:{...combinedPayload.billing,expectedFeePaise:49999,reference:randomUUID()}},'POST',409);
+ await request('walk-in',tokens.receptionist,{...combinedPayload,billing:{...combinedPayload.billing,payments:[{amountPaise:60000,mode:'cash'}],reference:randomUUID()}},'POST',400);
  const disease=await request('diseases',tokens.admin,{name:'Synthetic diagnosis '+suffix},'POST',201);
  const med=await request('medicines',tokens.admin,{name:'Synthetic medicine '+suffix,batch:'TEST',expiry:'2099-12-31',stock:100},'POST',201);
  const pkg=await request('packages',tokens.admin,{name:'Synthetic package '+suffix,pricePaise:300000,durationDays:30,includedMedicines:[{medicine:med._id,quantity:20}]},'POST',201);
