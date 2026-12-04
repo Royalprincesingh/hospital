@@ -8,7 +8,7 @@ const groups = [
   ["Finance", ["bills", "outstanding-dues", "expenses", "enrollments"]],
   [
     "Pharmacy & stock",
-    ["medicines", "purchases", "stock-ledger", "pharmacy-returns", "suppliers"],
+    ["medicines", "stock-ledger", "pharmacy-returns"],
   ],
   ["Management", ["packages", "reports", "notifications"]],
   [
@@ -34,8 +34,6 @@ const labels = {
   "outstanding-dues": "Outstanding Dues",
   expenses: "Expenses",
   medicines: "Medicine Inventory",
-  suppliers: "Suppliers",
-  purchases: "Purchases",
   "stock-ledger": "Stock Ledger",
   "pharmacy-returns": "Medicine Returns",
   reports: "Reports",
@@ -59,7 +57,6 @@ const descriptions = {
   enrollments: "Track active patient packages and utilization.",
   reports: "Review operational and financial reports.",
   expenses: "Record and review hospital expenses.",
-  purchases: "Receive supplier stock and record purchase details.",
 };
 export function WorkspaceNavigation({
   user,

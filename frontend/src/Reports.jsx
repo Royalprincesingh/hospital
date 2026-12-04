@@ -4,6 +4,7 @@ import DashboardInsights from "./DashboardInsights.jsx";
 import { recordId, prefixes } from "./recordId.js";
 import { ModuleIcon } from "./Visuals.jsx";
 import React, { useEffect, useState } from "react";
+import hospitalHeroImg from "./assets/hospital-hero-3d.png";
 const today = () =>
   new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 const download = async (path, token) => {
@@ -84,10 +85,8 @@ export function Dashboard({ session, api, modules = [], navigate }) {
     pharmacist: [
       "prescriptions",
       "medicines",
-      "purchases",
       "pharmacy-returns",
       "stock-ledger",
-      "suppliers",
     ],
     accountant: [
       "bills",
@@ -254,7 +253,7 @@ export function DashboardV2({ session, api, modules = [], navigate }) {
     admin: ["bills", "appointments", "queue", "patients"],
     receptionist: ["bills", "appointments", "queue", "patients"],
     doctor: ["queue", "appointments", "prescriptions"],
-    pharmacist: ["prescriptions", "medicines", "purchases"],
+    pharmacist: ["prescriptions", "medicines"],
     accountant: ["bills", "outstanding-dues", "expenses", "reports"],
   };
   const quick = (choices[role] || []).filter((x) => modules.includes(x));
@@ -283,7 +282,7 @@ export function DashboardV2({ session, api, modules = [], navigate }) {
   };
   return (
     <div className="compact-dashboard dashboard-redesign">
-      <section className="dashboard-banner"><div><small>HOSPITAL WORKSPACE</small><h2>Welcome, {session.user.name}</h2><p>Your daily hospital operations, all in one place.</p></div><div className="dashboard-banner-date"><ModuleIcon name="appointments"/><span>Hospital date · IST<strong>{new Date().toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"long",year:"numeric"})}</strong></span></div><svg className="dashboard-banner-art" viewBox="0 0 240 100" aria-hidden="true"><circle cx="160" cy="50" r="70" fill="#c5edf1"/><rect x="53" y="18" width="126" height="83" rx="8" fill="#fff" stroke="#94c9d7"/><path d="M115 29v24m-12-12h24" stroke="#087e92" strokeWidth="6" strokeLinecap="round"/><path d="M67 65h98M67 77h98M67 89h57" stroke="#a7d7e2" strokeWidth="4" strokeLinecap="round"/><rect x="172" y="49" width="45" height="52" rx="5" fill="#e9f8fc" stroke="#94c9d7"/><path d="M181 64h26m-19-8v16m12-16v16m-19 10h26" stroke="#087e92" strokeWidth="2"/></svg></section>
+      <section className="dashboard-banner"><div><small>HOSPITAL WORKSPACE</small><h2>Welcome, {session.user.name}</h2><p>Your daily hospital operations, all in one place.</p></div><div className="dashboard-banner-date"><ModuleIcon name="appointments"/><span>Hospital date · IST<strong>{new Date().toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"long",year:"numeric"})}</strong></span></div><img src={hospitalHeroImg} alt="" aria-hidden="true" className="dashboard-banner-art"/></section>
       <section className="panel dashboard-shortcuts">
         <div className="section-heading">
           <div>
@@ -393,7 +392,6 @@ export default function Reports({ session, api }) {
           "bills",
           "appointments",
           "patients",
-          "purchases",
           "stock",
           "consumption",
           "expenses",

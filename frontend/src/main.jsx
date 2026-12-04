@@ -43,8 +43,6 @@ const menus = {
     "medicines",
     "bills",
     "outstanding-dues",
-    "suppliers",
-    "purchases",
     "stock-ledger",
     "pharmacy-returns",
     "enrollments",
@@ -78,8 +76,6 @@ const menus = {
     "notifications",
     "medicines",
     "prescriptions",
-    "suppliers",
-    "purchases",
     "stock-ledger",
     "pharmacy-returns",
   ],
@@ -474,7 +470,7 @@ function App() {
               />
             ) : (
               <>
-                {view === "medicines" && session.user.role === "admin" && (
+                {view === "medicines" && ["admin", "pharmacist"].includes(session.user.role) && (
                   <StockAdjust
                     session={session}
                     api={api}
