@@ -12,7 +12,7 @@ export default function Receipt({bill,patient,appointment,onClose,onDownload}){
  return createPortal(<dialog ref={ref} className="receipt-dialog" aria-label="Bill preview" onCancel={e=>{e.preventDefault();onClose()}}>
  <div className="receipt-toolbar no-print"><div><strong>Bill preview</strong><small>A5 · Portrait</small></div></div>
  <div className="print-sheet hospital-receipt">
- <div className="receipt-brand"><h2>{s.name||'Hospital OS'}</h2>{s.address&&<p>{s.address}</p>}{s.phone&&<p>Phone: {s.phone}</p>}{statutory&&<p>GSTIN: {s.gstin}</p>}<h3 className="receipt-main-title">{statutory?'BILL OF SUPPLY':'PAYMENT RECEIPT'}</h3></div>
+ <div className="receipt-brand">{s.logo&&<img className="receipt-logo" src={s.logo} alt="Hospital logo" onError={e=>{e.currentTarget.style.display='none'}}/>}<h2>{s.name||'Hospital OS'}</h2>{s.address&&<p>{s.address}</p>}{s.phone&&<p>Phone: {s.phone}</p>}{statutory&&<p>GSTIN: {s.gstin}</p>}<h3 className="receipt-main-title">{statutory?'BILL OF SUPPLY':'PAYMENT RECEIPT'}</h3></div>
  <div className="receipt-document"><h3>{kind}</h3><strong className={'receipt-status '+(due===0?'receipt-paid':'receipt-due')}>{status}</strong></div>
  {!statutory&&<p className="receipt-disclaimer">Not a statutory tax document</p>}
  <div className="receipt-reference"><div><small>Bill number</small><strong>{bill.documentNumber||'Not assigned'}</strong></div><div><small>Bill reference</small><strong>{billReference(bill)}</strong></div><div><small>Issue date</small><strong>{date(bill.issuedDate||bill.createdAt)}</strong></div></div>
