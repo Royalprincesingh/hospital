@@ -99,3 +99,192 @@ button{background:var(--brand);transition:background-color .16s ease,border-colo
 .workspace button,.workspace label,.workspace aside button,.workspace aside button[aria-current=page],.nav-group-title,.status-chip{font-weight:500}
 .dash2-hero h1,.dash2-kpi-bottom strong,.dash2-subkpi strong,.dash2-card-head h3,.dash2-q-num,.dashboard-banner h2,.dashboard-redesign .compact-metric-card strong{font-weight:600}
 .dash2-kpi-title,.dash2-quick-tile,.dash2-alert-row,.dash2-datetime,.dash2-pill,.dash2-q-info strong,.dashboard-banner small{font-weight:500}
+
+/* Searchable dropdown combobox for Billing Appointment */
+.searchable-select-wrap{position:relative;min-width:0}
+.searchable-select-box{position:relative;display:flex;align-items:center}
+.searchable-select-box input{padding-right:38px!important;width:100%}
+.searchable-select-toggle{position:absolute;right:4px;top:50%;transform:translateY(-50%);min-height:32px!important;padding:4px 9px!important;background:transparent!important;color:#476377!important;border:0!important;box-shadow:none!important;font-size:11px!important}
+.searchable-native-select{position:absolute!important;opacity:0!important;pointer-events:none!important;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;border:0!important}
+.searchable-select-menu{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:40;max-height:240px;overflow-y:auto;background:#fff;border:1px solid #cbdbea;border-radius:10px;box-shadow:0 14px 32px rgba(15,36,56,.14);display:grid;padding:4px}
+.searchable-select-menu button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;padding:9px 11px!important;min-height:36px!important;border-radius:7px!important;background:transparent!important;color:#0f2438!important;font-size:13px!important;box-shadow:none!important;border:0!important}
+.searchable-select-menu button:hover,.searchable-select-menu button.selected{background:#eef6ff!important;color:#1d4ed8!important}
+.searchable-select-menu button span{font-size:11.5px;color:#5a7589;white-space:nowrap}
+.searchable-select-empty{padding:12px;text-align:center;font-size:12.5px;color:var(--muted)}
+
+/* Healthcare color palette & Patient Profile / Treatment Tracking UI */
+:root{--brand:#0891B2;--secondary-blue:#2563EB;--canvas:#F4F8FC;--navy:#0B1F3A}
+body{background:#F4F8FC}
+.workspace .hospital-sidebar{background:#0B1F3A!important}
+.patient-profile-tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid #dce7f2;padding-bottom:10px}
+.profile-tab{padding:7px 13px!important;min-height:34px!important;border-radius:8px!important;background:#f1f6fb!important;color:#314962!important;border:1px solid #dce7f2!important;font-size:12.5px!important;box-shadow:none!important}
+.profile-tab.active{background:#0891B2!important;color:#fff!important;border-color:#0891B2!important}
+.treatment-card{display:grid;gap:10px;padding:14px;background:#f9fcff;border:1px solid #d5e5f2;border-radius:12px}
+.treatment-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.treatment-card-head>div{display:grid;gap:3px;min-width:0}
+.treatment-card-head small{font-size:12px;color:var(--muted)}
+.treatment-progress-wrap{display:grid;gap:5px}
+.treatment-progress-labels{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#355168}
+.treatment-progress-bar{height:8px;border-radius:999px;background:#e2ecf5;overflow:hidden}
+.treatment-progress-bar>div{height:100%;background:linear-gradient(90deg,#0891B2,#16A34A);border-radius:999px;transition:width .25s ease}
+.treatment-meds{display:grid;gap:4px;padding:8px 10px;background:#fff;border:1px solid #e2ecf5;border-radius:8px;font-size:12.5px}
+.treatment-meds small{font-size:11px;text-transform:uppercase;color:var(--muted);letter-spacing:.05em}
+.treatment-med-row{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.treatment-note{margin:0;font-size:12px;color:#DC2626}
+.clinical-active-enr{display:grid;gap:8px;padding:14px 16px;background:#eef9fb;border:1px solid #bae6fd;border-radius:12px}
+.clinical-active-enr strong{display:block;font-size:14px;color:#0B1F3A}
+.clinical-active-enr small{display:block;font-size:12px;color:#476377}
+.clinical-active-enr select{min-height:40px;border-radius:8px;border:1px solid #93c5fd;background:#fff;padding:6px 10px;font-size:13px}
+
+/* Sidebar account identity stays below the independently scrolling menu. */
+@media screen and (min-width:801px){.workspace .hospital-sidebar{display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;min-height:0}.workspace .hospital-sidebar .sidebar-toolbar{flex:0 0 auto}.workspace .hospital-sidebar .sidebar-nav-list{flex:1 1 0;min-height:0;width:100%;overflow-y:auto;overflow-x:hidden;align-content:start;scrollbar-width:thin;scrollbar-color:#ffffff26 transparent;padding-bottom:6px}.workspace .hospital-sidebar .sidebar-profile{display:flex;flex:0 0 auto;align-items:center;gap:10px;width:100%;box-sizing:border-box;margin:0;padding:12px 7px 5px;border:0;border-top:1px solid #ffffff20;min-width:0}.workspace .hospital-sidebar .sidebar-profile>div{min-width:0}.workspace .hospital-sidebar .sidebar-profile h3{margin:0 0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.workspace .hospital-sidebar .sidebar-profile small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.workspace .sidebar-compact .sidebar-profile{justify-content:center;padding:10px 0 4px}.workspace .sidebar-compact .sidebar-profile>div{display:none}}
+@media screen and (max-width:800px){.workspace .hospital-sidebar .sidebar-profile{display:none}.workspace .hospital-sidebar.mobile-open .sidebar-profile{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;border:0;border-top:1px solid #ffffff20;margin:0;padding:10px 7px 5px}.workspace .hospital-sidebar.mobile-open .sidebar-profile>div{display:block;min-width:0;overflow-wrap:anywhere}.workspace .hospital-sidebar.mobile-open .sidebar-profile h3{margin:0 0 4px}}
+
+/* Soften heavy bold font weights across dashboard and workspace UI. */
+.app-header strong,.workspace h1,.workspace h2,.workspace h3,.workspace h4,.workspace th{font-weight:600}
+.workspace button,.workspace label,.workspace aside button,.workspace aside button[aria-current=page],.nav-group-title,.status-chip{font-weight:500}
+.dash2-hero h1,.dash2-kpi-bottom strong,.dash2-subkpi strong,.dash2-card-head h3,.dash2-q-num,.dashboard-banner h2,.dashboard-redesign .compact-metric-card strong{font-weight:600}
+.dash2-kpi-title,.dash2-quick-tile,.dash2-alert-row,.dash2-datetime,.dash2-pill,.dash2-q-info strong,.dashboard-banner small{font-weight:500}
+
+/* Searchable dropdown combobox for Billing Appointment */
+.searchable-select-wrap{position:relative;min-width:0}
+.searchable-select-box{position:relative;display:flex;align-items:center}
+.searchable-select-box input{padding-right:38px!important;width:100%}
+.searchable-select-toggle{position:absolute;right:4px;top:50%;transform:translateY(-50%);min-height:32px!important;padding:4px 9px!important;background:transparent!important;color:#476377!important;border:0!important;box-shadow:none!important;font-size:11px!important}
+.searchable-native-select{position:absolute!important;opacity:0!important;pointer-events:none!important;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;border:0!important}
+.searchable-select-menu{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:40;max-height:240px;overflow-y:auto;background:#fff;border:1px solid #cbdbea;border-radius:10px;box-shadow:0 14px 32px rgba(15,36,56,.14);display:grid;padding:4px}
+.searchable-select-menu button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;padding:9px 11px!important;min-height:36px!important;border-radius:7px!important;background:transparent!important;color:#0f2438!important;font-size:13px!important;box-shadow:none!important;border:0!important}
+.searchable-select-menu button:hover,.searchable-select-menu button.selected{background:#eef6ff!important;color:#1d4ed8!important}
+.searchable-select-menu button span{font-size:11.5px;color:#5a7589;white-space:nowrap}
+.searchable-select-empty{padding:12px;text-align:center;font-size:12.5px;color:var(--muted)}
+
+/* Healthcare color palette & Patient Profile / Treatment Tracking UI */
+:root{--brand:#0891B2;--secondary-blue:#2563EB;--canvas:#F4F8FC;--navy:#0B1F3A}
+body{background:#F4F8FC}
+.workspace .hospital-sidebar{background:#0B1F3A!important}
+.patient-profile-tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid #dce7f2;padding-bottom:10px}
+.profile-tab{padding:7px 13px!important;min-height:34px!important;border-radius:8px!important;background:#f1f6fb!important;color:#314962!important;border:1px solid #dce7f2!important;font-size:12.5px!important;box-shadow:none!important}
+.profile-tab.active{background:#0891B2!important;color:#fff!important;border-color:#0891B2!important}
+.treatment-card{display:grid;gap:10px;padding:14px;background:#f9fcff;border:1px solid #d5e5f2;border-radius:12px}
+.treatment-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.treatment-card-head>div{display:grid;gap:3px;min-width:0}
+.treatment-card-head small{font-size:12px;color:var(--muted)}
+.treatment-progress-wrap{display:grid;gap:5px}
+.treatment-progress-labels{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#355168}
+.treatment-progress-bar{height:8px;border-radius:999px;background:#e2ecf5;overflow:hidden}
+.treatment-progress-bar>div{height:100%;background:linear-gradient(90deg,#0891B2,#16A34A);border-radius:999px;transition:width .25s ease}
+.treatment-meds{display:grid;gap:4px;padding:8px 10px;background:#fff;border:1px solid #e2ecf5;border-radius:8px;font-size:12.5px}
+.treatment-meds small{font-size:11px;text-transform:uppercase;color:var(--muted);letter-spacing:.05em}
+.treatment-med-row{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.treatment-note{margin:0;font-size:12px;color:#DC2626}
+.clinical-active-enr{display:grid;gap:8px;padding:14px 16px;background:#eef9fb;border:1px solid #bae6fd;border-radius:12px}
+.clinical-active-enr strong{display:block;font-size:14px;color:#0B1F3A}
+.clinical-active-enr small{display:block;font-size:12px;color:#476377}
+.clinical-active-enr select{min-height:40px;border-radius:8px;border:1px solid #93c5fd;background:#fff;padding:6px 10px;font-size:13px}
+
+/* Medicine Inventory Redesign */
+.page-heading:has(+.med-inv-page){display:none}
+.med-inv-page{display:grid;gap:16px}
+.med-inv-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.med-inv-header h1{margin:0 0 4px;font-size:clamp(24px,2.5vw,30px);color:#102E48;letter-spacing:-.02em}
+.med-inv-header p{margin:0;color:#64748B;font-size:13.5px}
+.med-add-btn{background:#2563EB;color:#fff;border:0;border-radius:10px;padding:10px 18px;font-size:13.5px;font-weight:600;white-space:nowrap}
+.med-add-btn:hover:not(:disabled){background:#1D4ED8}
+
+.med-kpi-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.med-kpi-card{display:grid;gap:8px;text-align:left;padding:14px 16px;background:#fff;border:1px solid #DBE5F0;border-radius:12px;color:#102E48;box-shadow:0 2px 8px rgba(11,31,58,.04);transition:border-color .15s,box-shadow .15s,transform .15s}
+.med-kpi-card:hover:not(:disabled){background:#fff;color:#102E48;border-color:#93C5FD;transform:translateY(-1px);box-shadow:0 6px 16px rgba(11,31,58,.08)}
+.med-kpi-card.active{border-color:#2563EB;box-shadow:0 0 0 2px rgba(37,99,235,.15)}
+.med-kpi-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.med-kpi-top span:first-child{font-size:12px;font-weight:600;color:#475569}
+.med-kpi-icon{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;flex:none}
+.med-kpi-icon svg{width:18px;height:18px}
+.med-kpi-card strong{font-size:24px;font-weight:700;color:#102E48;line-height:1.1;font-variant-numeric:tabular-nums}
+.med-kpi-card.tone-blue .med-kpi-icon{background:#EFF6FF;color:#2563EB}
+.med-kpi-card.tone-green .med-kpi-icon{background:#ECFDF5;color:#16A34A}
+.med-kpi-card.tone-orange .med-kpi-icon{background:#FFFBEB;color:#D97706}
+.med-kpi-card.tone-red .med-kpi-icon{background:#FEF2F2;color:#DC2626}
+
+.med-inv-panel{display:grid;gap:14px;padding:18px!important}
+.med-tabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;border-bottom:1px solid #E2E8F0;padding-bottom:10px}
+.med-tab{background:transparent;color:#475569;border:1px solid transparent;border-radius:8px;padding:7px 13px;font-size:13px;font-weight:600;min-height:36px}
+.med-tab:hover:not(:disabled){background:#F1F5F9;color:#102E48;transform:none}
+.med-tab.active{background:#EFF6FF;color:#2563EB;border-color:#BFDBFE}
+
+.med-filter-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.med-filter-bar input[type="search"]{flex:1 1 240px;min-width:180px;min-height:40px}
+.med-filter-bar select,.med-filter-bar input[type="date"]{flex:0 1 180px;min-height:40px}
+.med-toggle-disabled{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:#475569;font-weight:600;cursor:pointer;white-space:nowrap}
+.med-toggle-disabled input{min-height:auto!important;width:auto}
+
+.med-table-wrap{overflow-x:auto!important;overflow-y:visible!important}
+.med-inv-table{width:100%;border-collapse:collapse}
+.med-inv-table th{white-space:nowrap}
+.med-name-cell{display:grid;gap:2px}
+.med-name-cell small{color:#64748B;font-size:11.5px}
+.med-row-disabled{opacity:.62;background:#F8FAFC}
+
+.med-badge{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.med-badge-green{background:#DCFCE7;color:#15803D}
+.med-badge-orange{background:#FEF3C7;color:#B45309}
+.med-badge-red{background:#FEE2E2;color:#B91C1C}
+.med-badge-muted{background:#E2E8F0;color:#475569}
+
+.med-action-cell{position:relative;overflow:visible!important}
+.med-menu-wrap{position:relative;display:inline-block}
+.med-dots-btn{min-height:32px!important;padding:4px 10px!important;font-size:16px;line-height:1;letter-spacing:1px}
+.med-row-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:30;min-width:170px;background:#fff;border:1px solid #CBD5E1;border-radius:10px;box-shadow:0 12px 28px rgba(11,31,58,.14);padding:6px;display:grid;gap:3px}
+.med-inv-table tbody tr:nth-last-child(-n+2) .med-row-menu{top:auto;bottom:calc(100% + 4px)}
+.med-row-menu button{width:100%;text-align:left;background:transparent;color:#102E48;border:0;border-radius:7px;padding:8px 10px;font-size:12.5px;font-weight:500;min-height:34px}
+.med-row-menu button:hover:not(:disabled){background:#F1F5F9;color:#2563EB;transform:none}
+.med-row-menu .med-menu-danger{color:#DC2626}
+.med-row-menu .med-menu-danger:hover:not(:disabled){background:#FEF2F2;color:#B91C1C}
+
+.med-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:4px}
+.med-page-size{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#475569}
+.med-page-size select{min-height:34px!important;padding:4px 8px!important;width:auto}
+.med-page-btns{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#475569}
+.med-page-btns button{min-height:34px;padding:5px 12px;font-size:12.5px}
+
+.med-modal-backdrop{position:fixed;inset:0;z-index:90;background:rgba(11,31,58,.48);display:grid;place-items:center;padding:16px}
+.med-modal{width:min(560px,100%);max-height:90dvh;overflow-y:auto;background:#fff;border-radius:14px;border:1px solid #DBE5F0;box-shadow:0 24px 60px rgba(11,31,58,.24)}
+.med-modal-wide{width:min(820px,100%)}
+.med-modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid #E2E8F0}
+.med-modal-head h2{margin:0;font-size:17px;color:#102E48}
+.med-modal-close{background:#F1F5F9;color:#475569;border:0;border-radius:8px;width:32px;height:32px;min-height:32px;padding:0;font-size:20px;line-height:1}
+.med-modal-close:hover:not(:disabled){background:#E2E8F0;color:#102E48;transform:none}
+.med-modal-body{padding:18px 20px;display:grid;gap:14px}
+.med-modal-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:0!important;border:0!important;background:transparent!important}
+.med-modal-actions{grid-column:1/-1;display:flex;justify-content:flex-end;gap:10px;padding-top:6px}
+.med-preview-box{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;padding:12px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px}
+.med-preview-box small{display:block;font-size:11px;color:#64748B}
+.med-preview-box strong{font-size:13.5px;color:#102E48}
+.med-preview-highlight{color:#2563EB!important}
+.med-preview-danger{color:#DC2626!important}
+.med-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.med-detail-grid>div{padding:10px 12px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:9px;display:grid;gap:3px}
+.med-detail-grid small{font-size:11px;color:#64748B;text-transform:uppercase}
+.med-detail-grid strong{font-size:13.5px;color:#102E48}
+
+@media(max-width:1150px){.med-kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:680px){.med-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.med-modal-form,.med-detail-grid{grid-template-columns:1fr}.med-filter-bar>*{flex:1 1 100%!important}}
+
+/* Prescriptions & Medicine Dispensing Redesign */
+.page-heading:has(+.rx-dir-page),.page-heading:has(+.disp-dir-page){display:none}
+.rx-dir-page,.disp-dir-page{display:grid;gap:16px}
+.rx-kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.rx-row-btns{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}
+.rx-icon-btn{min-height:32px!important;padding:5px 10px!important;font-size:12px!important;white-space:nowrap}
+@media(max-width:1050px){.rx-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.rx-kpi-grid{grid-template-columns:1fr}}
+
+.page-heading:has(+.pkg-dir-page){display:none}
+.pkg-dir-page{display:grid;gap:16px}
+.pkg-dir-page .med-inv-table th{white-space:normal;line-height:1.25;padding:10px 8px;font-size:11.5px}
+.pkg-dir-page .med-inv-table td{padding:10px 8px;font-size:13px}
+.pkg-dir-page .med-inv-table td[data-label="Treatment Name"]{min-width:180px}
+.pkg-dir-page .med-inv-table td[data-label="Package ID"],.pkg-dir-page .med-inv-table td[data-label="Amount"],.pkg-dir-page .med-inv-table td[data-label="Duration"],.pkg-dir-page .med-inv-table td[data-label="Included Visits"],.pkg-dir-page .med-inv-table td[data-label="Active Patients"],.pkg-dir-page .med-inv-table td[data-label="Payment"],.pkg-dir-page .med-inv-table td[data-label="Purchase Date"],.pkg-dir-page .med-inv-table td[data-label="Start Date"],.pkg-dir-page .med-inv-table td[data-label="Valid Until"]{white-space:nowrap}
+.pkg-dir-page .med-inv-table td[data-label="Actions"] .patient-row-actions{flex-wrap:wrap;gap:6px}
+.pkg-dir-page .med-inv-table td[data-label="Actions"] .patient-row-actions button{min-height:28px!important;padding:4px 9px!important;font-size:12px!important;white-space:nowrap}
+.staff-main .panel table th,.staff-main .panel table tfoot td{white-space:nowrap}
+.staff-main .panel table td{word-break:normal;overflow-wrap:break-word}

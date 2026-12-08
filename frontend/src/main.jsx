@@ -31,12 +31,18 @@ import {
 import "./hospital-theme.css";
 import ReceptionDesk from "./ReceptionDesk.jsx";
 import "./reception.css";
+import MedicineInventory from "./MedicineInventory.jsx";
+import PrescriptionsDirectory from "./PrescriptionsDirectory.jsx";
+import MedicineDispensing from "./MedicineDispensing.jsx";
+import TreatmentPackages from "./TreatmentPackages.jsx";
+import CommandPalette from "./CommandPalette.jsx";
 const menus = {
   admin: [
     "queue",
     "notifications",
     "appointments",
     "patients",
+    "prescriptions",
     "users",
     "diseases",
     "packages",
@@ -45,7 +51,6 @@ const menus = {
     "outstanding-dues",
     "stock-ledger",
     "pharmacy-returns",
-    "enrollments",
     "expenses",
     "reports",
     "site-settings",
@@ -58,35 +63,10 @@ const menus = {
     "notifications",
     "appointments",
     "patients",
+    "prescriptions",
     "packages",
     "bills",
     "outstanding-dues",
-    "enrollments",
-  ],
-  doctor: [
-    "queue",
-    "notifications",
-    "appointments",
-    "diseases",
-    "packages",
-    "medicines",
-    "prescriptions",
-  ],
-  pharmacist: [
-    "notifications",
-    "medicines",
-    "prescriptions",
-    "stock-ledger",
-    "pharmacy-returns",
-  ],
-  accountant: [
-    "notifications",
-    "bills",
-    "outstanding-dues",
-    "packages",
-    "enrollments",
-    "expenses",
-    "reports",
   ],
 };
 const SESSION_KEY = "hospital_os_session",
@@ -96,7 +76,7 @@ const readSession = () => {
     const raw = localStorage.getItem(SESSION_KEY);
     if (!raw) return null;
     const s = JSON.parse(raw);
-    return s?.token && s?.user?.role ? s : null;
+    return s?.token && ["admin", "receptionist"].includes(s?.user?.role) ? s : null;
   } catch {
     return null;
   }
@@ -134,6 +114,7 @@ function App() {
     [notice, setNotice] = useState(""),
     [site, setSite] = useState(null),
     [pwdOpen, setPwdOpen] = useState(false),
+    [cmdOpen, setCmdOpen] = useState(false),
     [pwdBusy, setPwdBusy] = useState(false),
     [pwdErr, setPwdErr] = useState("");
   const run = async (fn) => {
@@ -250,7 +231,7 @@ function App() {
       const el = e.target,
         f = el?.form;
       if (!f) return;
-      if (el.tagName === "SELECT" && !el.multiple) {
+      if (el.tagName === "SELECT" && !el.multiple && !el.value) {
         e.preventDefault();
         try {
           el.showPicker?.();
@@ -258,7 +239,7 @@ function App() {
         return;
       }
       if (
-        el.tagName !== "INPUT" ||
+        !["INPUT", "SELECT"].includes(el.tagName) ||
         ["submit", "button", "reset", "file", "search", "checkbox", "radio"].includes(
           el.type,
         )
@@ -326,6 +307,14 @@ function App() {
         <nav aria-label="Primary navigation">
           {session && (
             <>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => setCmdOpen(true)}
+                title="Global search & quick actions (Cmd+K / Ctrl+K)"
+              >
+                Search (⌘K)
+              </button>
               <button
                 type="button"
                 className="secondary"
@@ -458,28 +447,69 @@ function App() {
               />
             ) : view === "appointments" &&
               ["admin", "receptionist"].includes(session.user.role) ? (
-              <ReceptionDesk
+              <>
+                {session.user.role === "admin" && (
+                  <StaffActions
+                    key={"staff-consult"}
+                    view="appointments"
+                    session={session}
+                    api={api}
+                    refresh={async () => {
+                      setRows(await api("appointments", session.token));
+                      setDoctors(await api("doctors", session.token));
+                    }}
+                    rows={rows}
+                    doctors={doctors}
+                  />
+                )}
+                <ReceptionDesk
+                  session={session}
+                  api={api}
+                  rows={rows}
+                  doctors={doctors}
+                  refresh={async () => {
+                    setRows(await api("appointments", session.token));
+                    setDoctors(await api("doctors", session.token));
+                  }}
+                />
+              </>
+            ) : view === "packages" ? (
+              <TreatmentPackages session={session} api={api} site={site} />
+            ) : view === "medicines" ? (
+              <MedicineInventory
                 session={session}
                 api={api}
                 rows={rows}
-                doctors={doctors}
-                refresh={async () => {
-                  setRows(await api("appointments", session.token));
-                  setDoctors(await api("doctors", session.token));
-                }}
+                refresh={async () => setRows(await api("medicines", session.token))}
               />
+            ) : view === "prescriptions" ? (
+              session.user.role === "pharmacist" ? (
+                <MedicineDispensing session={session} api={api} />
+              ) : (
+                <PrescriptionsDirectory
+                  session={session}
+                  api={api}
+                  rows={rows}
+                  site={site}
+                  refresh={async () =>
+                    setRows(await api("prescriptions", session.token))
+                  }
+                />
+              )
             ) : (
               <>
-                {view === "medicines" && ["admin", "pharmacist"].includes(session.user.role) && (
-                  <StockAdjust
-                    session={session}
-                    api={api}
-                    rows={rows}
-                    refresh={async () =>
-                      setRows(await api("medicines", session.token))
-                    }
-                  />
-                )}
+                <StaffActions
+                  key={"staff-" + view}
+                  view={view}
+                  session={session}
+                  api={api}
+                  refresh={async () => {
+                    setRows(await api(view, session.token));
+                    setDoctors(await api("doctors", session.token));
+                  }}
+                  rows={rows}
+                  doctors={doctors}
+                />
                 {view === "pharmacy-returns" && (
                   <PharmacyReturns
                     session={session}
@@ -498,9 +528,6 @@ function App() {
                   rows={rows}
                   refresh={async () => setRows(await api(view, session.token))}
                 />
-                {view === "prescriptions" && session.user.role === "doctor" && (
-                  <PrescriptionExport rows={rows} token={session.token} />
-                )}
                 <AdvancedOperations
                   key={"advanced-" + view}
                   view={view}
@@ -510,25 +537,14 @@ function App() {
                   doctors={doctors}
                   refresh={async () => setRows(await api(view, session.token))}
                 />
-                <StaffActions
-                  key={"staff-" + view}
-                  view={view}
-                  session={session}
-                  api={api}
-                  refresh={async () => {
-                    setRows(await api(view, session.token));
-                    setDoctors(await api("doctors", session.token));
-                  }}
-                  rows={rows}
-                  doctors={doctors}
-                />
-                {view !== "patients" && <RecordDirectory
+                {!["patients", "prescriptions", "medicines"].includes(view) && <RecordDirectory
                   key={view}
                   session={session}
                   api={api}
                   view={view}
                   rows={rows}
                   role={session.user.role}
+                  onRefresh={async () => setRows(await api(view, session.token))}
                   onConfirm={(id) =>
                     run(async () => {
                       await api(
@@ -541,10 +557,36 @@ function App() {
                     })
                   }
                 />}
+                {view === "medicines" && ["admin", "pharmacist", "doctor"].includes(session.user.role) && rows.length > 0 && (
+                  <StockAdjust
+                    session={session}
+                    api={api}
+                    rows={rows}
+                    refresh={async () =>
+                      setRows(await api("medicines", session.token))
+                    }
+                  />
+                )}
               </>
             )}
           </main>
         </div>
+      )}
+      {session && (
+        <CommandPalette
+          open={cmdOpen}
+          onOpen={() => setCmdOpen(true)}
+          onClose={() => setCmdOpen(false)}
+          session={session}
+          api={api}
+          modules={menus[session.user.role]}
+          navigate={go}
+          onOpenPassword={() => {
+            setPwdErr("");
+            setPwdOpen(true);
+          }}
+          onSignOut={signOut}
+        />
       )}
       {pwdOpen && session && (
         <div

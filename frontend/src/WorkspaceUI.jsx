@@ -5,7 +5,7 @@ import React, { useState, useMemo, useEffect } from "react";
 import { ModuleIcon } from "./Visuals.jsx";
 const groups = [
   ["Daily work", ["appointments", "queue", "patients", "prescriptions"]],
-  ["Finance", ["bills", "outstanding-dues", "expenses", "enrollments"]],
+  ["Finance", ["bills", "outstanding-dues", "expenses"]],
   [
     "Pharmacy & stock",
     ["medicines", "stock-ledger", "pharmacy-returns"],
@@ -92,7 +92,9 @@ export function WorkspaceNavigation({
       ? "Dashboard"
       : x === "appointments" && user.role === "doctor"
         ? "Consultations"
-        : labels[x] || title(x);
+        : x === "prescriptions" && user.role === "pharmacist"
+          ? "Medicine Dispensing"
+          : labels[x] || title(x);
   const count = (x) =>
     ({
       appointments: counts.appointments,
@@ -156,20 +158,6 @@ export function WorkspaceNavigation({
           {compact ? "»" : "«"}
         </button>
       </div>
-      <div className="workspace-brand">
-        <span className="user-avatar">
-          {user.name?.trim().charAt(0).toUpperCase() || "S"}
-        </span>
-        <div>
-          <h3>{user.name}</h3>
-          <small>
-            {user.role}
-            {Number.isSafeInteger(user.recordNumber)
-              ? " · " + recordId(user, "STF-")
-              : ""}
-          </small>
-        </div>
-      </div>
       <div id="hospital-nav-list" className="sidebar-nav-list">
         <div className="nav-group">
           <span className="nav-group-title">Overview</span>
@@ -181,6 +169,20 @@ export function WorkspaceNavigation({
             {items.map(item)}
           </div>
         ))}
+      </div>
+      <div className="workspace-brand sidebar-profile">
+        <span className="user-avatar" title={user.name}>
+          {user.name?.trim().charAt(0).toUpperCase() || "S"}
+        </span>
+        <div>
+          <h3>{user.name}</h3>
+          <small>
+            {user.role}
+            {Number.isSafeInteger(user.recordNumber)
+              ? " · " + recordId(user, "STF-")
+              : ""}
+          </small>
+        </div>
       </div>
     </aside>
   );
@@ -263,9 +265,19 @@ function details(r, view) {
     .filter(Boolean)
     .join(" · ");
 }
-export function RecordDirectory({ view, rows, role, onConfirm, session, api }) {
+export function RecordDirectory({ view, rows, role, onConfirm, session, api, onRefresh }) {
   const [query, setQuery] = useState("");
-  const doctorVisit = view === "appointments" && role === "doctor";
+  const [editDisease, setEditDisease] = useState(null);
+  const [editName, setEditName] = useState("");
+  const [editUser, setEditUser] = useState(null);
+  const [userForm, setUserForm] = useState({ name: "", department: "", active: true, password: "", showPwd: false });
+  const [dirMsg, setDirMsg] = useState("");
+  const [dirErr, setDirErr] = useState("");
+  const [dirBusy, setDirBusy] = useState(false);
+  const doctorVisit = view === "appointments" && ["doctor", "admin"].includes(role);
+  const canEditDisease = view === "diseases" && ["admin", "doctor"].includes(role);
+  const canEditUser = view === "users" && ["admin", "doctor"].includes(role);
+  const canDeleteAppointment = view === "appointments" && ["admin", "doctor", "receptionist"].includes(role);
   const filtered = useMemo(
     () =>
       rows.filter((r) =>
@@ -294,6 +306,8 @@ export function RecordDirectory({ view, rows, role, onConfirm, session, api }) {
           />
         </label>
       </div>
+      {dirErr && <p role="alert" className="error">{dirErr}</p>}
+      {dirMsg && <p role="status" className="notice">{dirMsg}</p>}
       {filtered.length ? (
         <div className="directory-table-wrap">
           <table
@@ -308,6 +322,7 @@ export function RecordDirectory({ view, rows, role, onConfirm, session, api }) {
                 <th scope="col">Details</th>
                 <th scope="col">Status</th>
                 {doctorVisit && <th scope="col">Print bill</th>}
+                {(canEditDisease || canEditUser || canDeleteAppointment) && <th scope="col">Actions</th>}
               </tr>
             </thead>
             <tbody>
@@ -372,6 +387,125 @@ export function RecordDirectory({ view, rows, role, onConfirm, session, api }) {
                       />
                     </td>
                   )}
+                  {canDeleteAppointment && (
+                    <td data-label="Actions">
+                      <div className="patient-row-actions">
+                        <button
+                          type="button"
+                          className="secondary"
+                          disabled={dirBusy}
+                          onClick={async () => {
+                            if (dirBusy) return;
+                            if (!window.confirm(`Delete appointment for ${r.patient?.name || "this patient"}?`)) return;
+                            setDirBusy(true);
+                            setDirErr("");
+                            setDirMsg("");
+                            try {
+                              await api("appointments/" + r._id, session.token, undefined, "DELETE");
+                              setDirMsg("Appointment deleted.");
+                              await onRefresh?.();
+                            } catch (e) {
+                              setDirErr(e.message);
+                            } finally {
+                              setDirBusy(false);
+                            }
+                          }}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </td>
+                  )}
+                  {canEditDisease && (
+                    <td data-label="Actions">
+                      <div className="patient-row-actions">
+                        <button
+                          type="button"
+                          className="secondary"
+                          disabled={dirBusy}
+                          onClick={() => {
+                            setDirErr("");
+                            setDirMsg("");
+                            setEditName(r.name || "");
+                            setEditDisease(r);
+                          }}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="secondary"
+                          disabled={dirBusy}
+                          onClick={async () => {
+                            if (dirBusy) return;
+                            setDirBusy(true);
+                            setDirErr("");
+                            setDirMsg("");
+                            try {
+                              const out = await api("diseases/" + r._id, session.token, undefined, "DELETE");
+                              setDirMsg(out.message || "Disease removed.");
+                              await onRefresh?.();
+                            } catch (e) {
+                              setDirErr(e.message);
+                            } finally {
+                              setDirBusy(false);
+                            }
+                          }}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </td>
+                  )}
+                  {canEditUser && (
+                    <td data-label="Actions">
+                      <div className="patient-row-actions">
+                        <button
+                          type="button"
+                          className="secondary"
+                          disabled={dirBusy}
+                          onClick={() => {
+                            setDirErr("");
+                            setDirMsg("");
+                            setUserForm({
+                              name: r.name || "",
+                              department: r.department || "",
+                              active: r.active !== false,
+                              password: "",
+                              showPwd: false,
+                            });
+                            setEditUser(r);
+                          }}
+                        >
+                          Edit
+                        </button>
+                        {r.role !== "admin" && (
+                          <button
+                            type="button"
+                            className="secondary"
+                            disabled={dirBusy}
+                            onClick={async () => {
+                              if (dirBusy) return;
+                              setDirBusy(true);
+                              setDirErr("");
+                              setDirMsg("");
+                              try {
+                                const out = await api("users/" + r._id, session.token, undefined, "DELETE");
+                                setDirMsg(out.message || "Staff account removed.");
+                                await onRefresh?.();
+                              } catch (e) {
+                                setDirErr(e.message);
+                              } finally {
+                                setDirBusy(false);
+                              }
+                            }}
+                          >
+                            Delete
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -388,6 +522,142 @@ export function RecordDirectory({ view, rows, role, onConfirm, session, api }) {
               ? "Try a different search."
               : "New records will appear here."}
           </p>
+        </div>
+      )}
+      {editDisease && (
+        <div className="med-modal-backdrop" role="dialog" aria-modal="true" aria-label="Edit Disease">
+          <div className="med-modal">
+            <div className="med-modal-head">
+              <h2>Edit Disease — {recordId(editDisease, "DIS-")}</h2>
+              <button type="button" className="med-modal-close" onClick={() => setEditDisease(null)}>×</button>
+            </div>
+            <div className="med-modal-body">
+              <form
+                className="med-modal-form"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (dirBusy) return;
+                  setDirBusy(true);
+                  setDirErr("");
+                  setDirMsg("");
+                  try {
+                    await api(
+                      "masters/diseases/" + editDisease._id,
+                      session.token,
+                      { name: editName.trim() },
+                      "PATCH",
+                    );
+                    setEditDisease(null);
+                    setDirMsg("Disease updated.");
+                    await onRefresh?.();
+                  } catch (e2) {
+                    setDirErr(e2.message);
+                  } finally {
+                    setDirBusy(false);
+                  }
+                }}
+              >
+                <label style={{ gridColumn: "1/-1" }}>
+                  Disease Name
+                  <input required value={editName} onChange={(e) => setEditName(e.target.value)} />
+                </label>
+                <div className="med-modal-actions">
+                  <button type="button" className="secondary" onClick={() => setEditDisease(null)}>Cancel</button>
+                  <button type="submit" disabled={dirBusy}>{dirBusy ? "Saving…" : "Save"}</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+      {editUser && (
+        <div className="med-modal-backdrop" role="dialog" aria-modal="true" aria-label="Edit Staff">
+          <div className="med-modal">
+            <div className="med-modal-head">
+              <h2>Edit Staff — {recordId(editUser, "STF-")}</h2>
+              <button type="button" className="med-modal-close" onClick={() => setEditUser(null)}>×</button>
+            </div>
+            <div className="med-modal-body">
+              <form
+                className="med-modal-form"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (dirBusy) return;
+                  setDirBusy(true);
+                  setDirErr("");
+                  setDirMsg("");
+                  try {
+                    await api(
+                      "masters/users/" + editUser._id,
+                      session.token,
+                      {
+                        name: userForm.name.trim(),
+                        department: userForm.department.trim(),
+                        ...(editUser.role !== "admin" ? { active: userForm.active } : {}),
+                      },
+                      "PATCH",
+                    );
+                    if (userForm.password.trim()) {
+                      await api(
+                        "masters/users/" + editUser._id + "/reset-password",
+                        session.token,
+                        { password: userForm.password },
+                      );
+                    }
+                    setEditUser(null);
+                    setDirMsg(userForm.password.trim() ? "Staff account & password updated." : "Staff account updated.");
+                    await onRefresh?.();
+                  } catch (e2) {
+                    setDirErr(e2.message);
+                  } finally {
+                    setDirBusy(false);
+                  }
+                }}
+              >
+                <label>
+                  Full Name
+                  <input required value={userForm.name} onChange={(e) => setUserForm({ ...userForm, name: e.target.value })} />
+                </label>
+                <label>
+                  Department / Specialization
+                  <input value={userForm.department} onChange={(e) => setUserForm({ ...userForm, department: e.target.value })} />
+                </label>
+                {editUser.role !== "admin" && (
+                  <label style={{ gridColumn: "1/-1" }}>
+                    Status
+                    <select value={String(userForm.active)} onChange={(e) => setUserForm({ ...userForm, active: e.target.value === "true" })}>
+                      <option value="true">Active</option>
+                      <option value="false">Disabled</option>
+                    </select>
+                  </label>
+                )}
+                <label style={{ gridColumn: "1/-1" }}>
+                  New Password (optional, 12–72 characters)
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <input
+                      type={userForm.showPwd ? "text" : "password"}
+                      minLength={12}
+                      maxLength={72}
+                      placeholder="Leave blank to keep current password"
+                      value={userForm.password}
+                      onChange={(e) => setUserForm({ ...userForm, password: e.target.value })}
+                    />
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => setUserForm((u) => ({ ...u, showPwd: !u.showPwd }))}
+                    >
+                      {userForm.showPwd ? "Hide" : "Show"}
+                    </button>
+                  </div>
+                </label>
+                <div className="med-modal-actions">
+                  <button type="button" className="secondary" onClick={() => setEditUser(null)}>Cancel</button>
+                  <button type="submit" disabled={dirBusy}>{dirBusy ? "Saving…" : "Save"}</button>
+                </div>
+              </form>
+            </div>
+          </div>
         </div>
       )}
     </section>

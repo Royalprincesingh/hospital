@@ -203,24 +203,21 @@ export function Dashboard({ session, api, modules = [], navigate }) {
   );
 }
 export function DashboardV2({ session, api, modules = [], navigate }) {
-  const [stats, setStats] = useState(null),
+  const [data, setData] = useState(null),
     [alerts, setAlerts] = useState([]),
-    [trends,setTrends]=useState(null),
-    [recent,setRecent]=useState(null),
     [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
-  const refresh = async () => {
+    [busy, setBusy] = useState(false),
+    [now, setNow] = useState(() => new Date());
+  const load = async () => {
     setBusy(true);
     setError("");
     try {
-      const [summary, attention, trend, appointments] = await Promise.all([
-        api("dashboard", session.token),
+      const [overview, attention] = await Promise.all([
+        api("dashboard/overview", session.token),
         api("notifications", session.token),
-        api("dashboard-trends",session.token),
-        ["admin","receptionist"].includes(session.user.role)?api("appointments",session.token):Promise.resolve(null),
       ]);
-      setStats(summary);
-      setAlerts(attention);setTrends(trend);setRecent(appointments);
+      setData(overview);
+      setAlerts(attention);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -230,47 +227,123 @@ export function DashboardV2({ session, api, modules = [], navigate }) {
   useEffect(() => {
     let live = true;
     Promise.all([
-      api("dashboard", session.token),
+      api("dashboard/overview", session.token),
       api("notifications", session.token),
-        api("dashboard-trends",session.token),
-        ["admin","receptionist"].includes(session.user.role)?api("appointments",session.token):Promise.resolve(null),
     ])
-      .then(([summary, attention, trend, appointments]) => {
+      .then(([overview, attention]) => {
         if (live) {
-          setStats(summary);
-          setAlerts(attention);setTrends(trend);setRecent(appointments);
+          setData(overview);
+          setAlerts(attention);
         }
       })
       .catch((e) => {
         if (live) setError(e.message);
       });
+    const clock = setInterval(() => setNow(new Date()), 30000);
     return () => {
       live = false;
+      clearInterval(clock);
     };
   }, [session.token]);
+
   const role = session.user.role;
-  const choices = {
-    admin: ["bills", "appointments", "queue", "patients"],
-    receptionist: ["bills", "appointments", "queue", "patients"],
-    doctor: ["queue", "appointments", "prescriptions"],
-    pharmacist: ["prescriptions", "medicines"],
-    accountant: ["bills", "outstanding-dues", "expenses", "reports"],
+  const s = data?.summary || {};
+  const trend = data?.trend || [];
+  const breakdown = data?.breakdown || [];
+  const queuePreview = data?.queuePreview || [];
+  const recent = data?.recent || [];
+
+  const istHour = Number(
+    new Intl.DateTimeFormat("en-US", {
+      hour: "numeric",
+      hour12: false,
+      timeZone: "Asia/Kolkata",
+    }).format(now),
+  );
+  const greeting =
+    istHour < 12 ? "Good Morning" : istHour < 17 ? "Good Afternoon" : "Good Evening";
+  const dateLabel = now.toLocaleDateString("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  });
+  const timeLabel = now.toLocaleTimeString("en-IN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: "Asia/Kolkata",
+  });
+
+  const kpisByRole = {
+    admin: [
+      { title: "Today's Appointments", val: s.appointmentsToday || 0, pill: "Scheduled", tone: "violet", icon: "appointments" },
+      { title: "OPD Confirmed", val: s.confirmedToday || 0, pill: (s.completedToday || 0) + " completed", tone: "green", icon: "users" },
+      { title: "Today's Collection", val: "₹" + (s.collectionsToday || 0).toLocaleString("en-IN"), pill: "Received", tone: "amber", icon: "bills" },
+      { title: "Active Treatments", val: s.activeTreatments || 0, pill: "Enrollments", tone: "blue", icon: "packages" },
+    ],
+    receptionist: [
+      { title: "Today's Appointments", val: s.appointmentsToday || 0, pill: "Scheduled", tone: "violet", icon: "appointments" },
+      { title: "Confirmed Ready", val: s.confirmedToday || 0, pill: (s.pendingToday || 0) + " pending", tone: "green", icon: "users" },
+      { title: "Completed Today", val: s.completedToday || 0, pill: "Finished", tone: "amber", icon: "enrollments" },
+      { title: "Active Treatments", val: s.activeTreatments || 0, pill: "Enrollments", tone: "blue", icon: "packages" },
+    ],
+    doctor: [
+      { title: "My Appointments", val: s.appointmentsToday || 0, pill: "Today", tone: "violet", icon: "appointments" },
+      { title: "Waiting Patients", val: s.confirmedToday || 0, pill: "Ready", tone: "green", icon: "queue" },
+      { title: "In Consultation", val: s.consultingToday || 0, pill: "Active", tone: "amber", icon: "prescriptions" },
+      { title: "Completed Today", val: s.completedToday || 0, pill: "Finished", tone: "blue", icon: "enrollments" },
+    ],
+    pharmacist: [
+      { title: "Medicine Stock", val: s.medicineUnits || 0, pill: (s.medicineBatches || 0) + " batches", tone: "blue", icon: "medicines" },
+      { title: "Active Batches", val: s.medicineBatches || 0, pill: "In stock", tone: "green", icon: "packages" },
+      { title: "Low Stock Batches", val: s.lowStockBatches || 0, pill: (s.lowStockBatches || 0) > 0 ? "Needs restock" : "Healthy", tone: "amber", icon: "purchases" },
+      { title: "Expired Batches", val: s.expiredBatches || 0, pill: (s.expiredBatches || 0) > 0 ? "Action needed" : "All clear", tone: (s.expiredBatches || 0) > 0 ? "danger" : "violet", icon: "pharmacy-returns" },
+    ],
+    accountant: [
+      { title: "Today's Collection", val: "₹" + (s.collectionsToday || 0).toLocaleString("en-IN"), pill: "Received", tone: "green", icon: "bills" },
+      { title: "Yesterday's Collection", val: "₹" + (s.collectionsYesterday || 0).toLocaleString("en-IN"), pill: "Previous day", tone: "blue", icon: "reports" },
+      { title: "Expenses Today", val: "₹" + (s.expensesToday || 0).toLocaleString("en-IN"), pill: "Outflow", tone: "amber", icon: "expenses" },
+      { title: "Active Treatments", val: s.activeTreatments || 0, pill: "Enrollments", tone: "violet", icon: "packages" },
+    ],
   };
-  const quick = (choices[role] || []).filter((x) => modules.includes(x));
-  const quickLabels = {
-    appointments:
-      role === "doctor" ? "Open consultations" : "Register a patient",
-    queue: "Open patient queue",
-    patients: "Find a patient",
-    bills: "All bills & receipts",
-    prescriptions:
-      role === "pharmacist" ? "Dispense medicines" : "Review prescriptions",
-    medicines: "Check inventory",
-    purchases: "Receive stock",
-    "outstanding-dues": "Collect outstanding dues",
-    expenses: "Record an expense",
-    reports: "Open reports",
+  const topKpis = kpisByRole[role === "doctor" ? "admin" : role] || kpisByRole.admin;
+
+  const quickTilesByRole = {
+    admin: [
+      ["appointments", "Register Patient", "patients", "blue"],
+      ["queue", "Patient Queue", "queue", "cyan"],
+      ["bills", "Create Billing", "bills", "violet"],
+      ["medicines", "Add Medicine", "medicines", "amber"],
+    ],
+    receptionist: [
+      ["appointments", "Register Patient", "patients", "blue"],
+      ["queue", "Patient Queue", "queue", "cyan"],
+      ["bills", "Create Billing", "bills", "violet"],
+      ["patients", "Patient Directory", "appointments", "amber"],
+    ],
+    doctor: [
+      ["queue", "Patient Queue", "queue", "blue"],
+      ["appointments", "Consultations", "prescriptions", "cyan"],
+      ["prescriptions", "Prescriptions", "bills", "violet"],
+      ["medicines", "Medicines", "medicines", "amber"],
+    ],
+    pharmacist: [
+      ["prescriptions", "Dispense Rx", "prescriptions", "blue"],
+      ["medicines", "Medicine Stock", "medicines", "cyan"],
+      ["stock-ledger", "Stock Ledger", "stock-ledger", "violet"],
+      ["pharmacy-returns", "Returns", "pharmacy-returns", "amber"],
+    ],
+    accountant: [
+      ["bills", "All Bills", "bills", "blue"],
+      ["outstanding-dues", "Outstanding Dues", "outstanding-dues", "cyan"],
+      ["expenses", "Record Expense", "expenses", "violet"],
+      ["reports", "Reports", "reports", "amber"],
+    ],
   };
+  const quickTiles = (quickTilesByRole[role === "doctor" ? "admin" : role] || quickTilesByRole.admin).filter(([target]) => modules.includes(target));
+
   const alertTarget = {
     appointments: "appointments",
     waiting: "queue",
@@ -278,103 +351,383 @@ export function DashboardV2({ session, api, modules = [], navigate }) {
     stock: "medicines",
     expiry: "medicines",
     dispensing: "prescriptions",
-    packages: "enrollments",
+    packages: "patients",
   };
+  const alertTone = {
+    stock: "red",
+    expiry: "amber",
+    appointments: "blue",
+    waiting: "blue",
+    dues: "green",
+    dispensing: "violet",
+    packages: "amber",
+  };
+
+  // Trend chart geometry
+  const maxTrend = Math.max(5, ...trend.map((d) => d.count));
+  const chartW = 420,
+    chartH = 150,
+    padL = 28,
+    padR = 16,
+    padT = 22,
+    padB = 24;
+  const pts = trend.map((d, i) => {
+    const x = padL + (trend.length > 1 ? (i * (chartW - padL - padR)) / (trend.length - 1) : 0);
+    const y = padT + (chartH - padT - padB) * (1 - d.count / maxTrend);
+    return { ...d, x, y };
+  });
+  const lineD = pts.map((p, i) => (i === 0 ? "M" : "L") + p.x.toFixed(1) + "," + p.y.toFixed(1)).join(" ");
+  const areaD = pts.length ? lineD + " L" + pts[pts.length - 1].x.toFixed(1) + "," + (chartH - padB) + " L" + pts[0].x.toFixed(1) + "," + (chartH - padB) + " Z" : "";
+
+  // Donut chart geometry
+  const totalBreakdown = breakdown.reduce((n, b) => n + b.count, 0);
+  const radius = 42,
+    circ = 2 * Math.PI * radius;
+  let offsetAcc = 0;
+
   return (
-    <div className="compact-dashboard dashboard-redesign">
-      <section className="dashboard-banner"><div><small>HOSPITAL WORKSPACE</small><h2>Welcome, {session.user.name}</h2><p>Your daily hospital operations, all in one place.</p></div><div className="dashboard-banner-date"><ModuleIcon name="appointments"/><span>Hospital date · IST<strong>{new Date().toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"long",year:"numeric"})}</strong></span></div><img src={hospitalHeroImg} alt="" aria-hidden="true" className="dashboard-banner-art"/></section>
-      <section className="panel dashboard-shortcuts">
-        <div className="section-heading">
-          <div>
-            <h2>Quick access</h2>
-            <p>Open a workflow and continue your work.</p>
+    <div className="dash2-layout">
+      <div className="dash2-main">
+        <section className="dash2-hero">
+          <div className="dash2-hero-copy">
+            <h1>
+              {greeting}, <span>{session.user.name}</span> <span aria-hidden="true">👋</span>
+            </h1>
+            <p>Here&apos;s what&apos;s happening at your hospital today.</p>
+            <div className="dash2-datetime">
+              <span>{dateLabel}</span>
+              <span className="dash2-sep" aria-hidden="true">|</span>
+              <span>{timeLabel} IST</span>
+              <button type="button" className="dash2-refresh" onClick={load} disabled={busy}>
+                {busy ? "Refreshing…" : "Refresh"}
+              </button>
+            </div>
           </div>
-          <button className="quiet-button" onClick={refresh} disabled={busy}>
-            {busy ? "Refreshing…" : "Refresh"}
-          </button>
-        </div>
+          <img src={hospitalHeroImg} alt="" aria-hidden="true" className="dash2-hero-art" />
+        </section>
+
         {error && (
           <p role="alert" className="error">
             {error}
           </p>
         )}
-        {!stats && !error && <p role="status">Loading dashboard…</p>}
-        <div className="compact-actions">
-          {quick.map((x, i) => (
-            <button
-              key={x}
-              type="button"
-              className={"compact-action " + (i === 0 ? "primary" : "")}
-              onClick={() => navigate(x)}
-            >
-              <span className="quick-icon">
-                <ModuleIcon name={x} />
-              </span>
-              <span>{quickLabels[x] || x.replaceAll("-", " ")}</span>
-              <span aria-hidden="true">→</span>
-            </button>
+
+        <section className="dash2-kpi-grid" aria-label="Today's summary">
+          {topKpis.map((k) => (
+            <article key={k.title} className={"dash2-kpi tone-" + k.tone}>
+              <div className="dash2-kpi-top">
+                <span className="dash2-kpi-icon" aria-hidden="true">
+                  <ModuleIcon name={k.icon} />
+                </span>
+                <span className="dash2-kpi-title">{k.title}</span>
+              </div>
+              <div className="dash2-kpi-bottom">
+                <strong>{k.val}</strong>
+                <span className={"dash2-pill" + (k.tone === "danger" ? " alert" : "")}>{k.pill}</span>
+              </div>
+            </article>
           ))}
-        </div>
-      </section>
-      {stats && (() => {
-        const meta = {
-          "Appointments today": { icon: "appointments", tone: "blue", hint: "Scheduled for today" },
-          "Completed today": { icon: "enrollments", tone: "emerald", hint: "Consultations finished" },
-          "Confirmed today": { icon: "queue", tone: "cyan", hint: "Ready for check-in" },
-          "Collections today (INR)": { icon: "bills", tone: "emerald", hint: "Payments collected" },
-          "Expenses today (INR)": { icon: "expenses", tone: "amber", hint: "Recorded outflow" },
-          "Low stock batches": { icon: "medicines", tone: "warn", hint: "10 units or fewer" },
-          "Expired batches": { icon: "pharmacy-returns", tone: "danger", hint: "Past expiry date" },
-        };
-        return (
-          <section className="compact-metrics hospital-kpi-grid" aria-label="Today's summary">
-            {Object.entries(stats).map(([label, value]) => {
-              const info = meta[label] || { icon: "reports", tone: "blue", hint: "Today's count" };
-              const activeAlert = (info.tone === "warn" || info.tone === "danger") && value > 0;
-              const toneClass = info.tone === "warn" || info.tone === "danger"
-                ? (activeAlert ? info.tone : "neutral")
-                : info.tone;
-              return (
-                <article key={label} className={"compact-metric-card hospital-kpi-card tone-" + toneClass}>
-                  <div className="compact-metric-top hospital-kpi-top">
-                    <span>{label.replace(" (INR)", "")}</span>
-                    <span className="compact-metric-icon hospital-kpi-icon" aria-hidden="true">
-                      <ModuleIcon name={info.icon} size={20} />
-                    </span>
-                  </div>
-                  <strong>
-                    {label.includes("INR") ? "₹" : ""}
-                    {value.toLocaleString("en-IN")}
-                  </strong>
-                  <small>{info.hint}</small>
-                </article>
-              );
-            })}
+        </section>
+
+        {["admin", "receptionist", "doctor"].includes(role) && (
+          <section className="dash2-charts-row">
+            <article className="panel dash2-chart-card">
+              <div className="dash2-card-head">
+                <h3>
+                  <ModuleIcon name="reports" /> OPD Trend (Last 7 Days)
+                </h3>
+              </div>
+              <div className="dash2-svg-wrap">
+                <svg viewBox={"0 0 " + chartW + " " + chartH} className="dash2-trend-svg" role="img" aria-label="OPD 7-day trend chart">
+                  <defs>
+                    <linearGradient id="opdTrendGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#10b981" stopOpacity="0.28" />
+                      <stop offset="100%" stopColor="#10b981" stopOpacity="0.01" />
+                    </linearGradient>
+                  </defs>
+                  {[0, 0.5, 1].map((f, idx) => {
+                    const y = padT + (chartH - padT - padB) * (1 - f);
+                    const tick = Math.round(maxTrend * f);
+                    return (
+                      <g key={idx}>
+                        <line x1={padL} y1={y} x2={chartW - padR} y2={y} stroke="#e6edf5" strokeWidth="1" />
+                        <text x={padL - 6} y={y + 3} textAnchor="end" fontSize="9.5" fill="#74889a">
+                          {tick}
+                        </text>
+                      </g>
+                    );
+                  })}
+                  {areaD && <path d={areaD} fill="url(#opdTrendGrad)" />}
+                  {lineD && <path d={lineD} fill="none" stroke="#10b981" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />}
+                  {pts.map((p, idx) => {
+                    const isLast = idx === pts.length - 1;
+                    return (
+                      <g key={p.date}>
+                        {isLast && (
+                          <>
+                            <line x1={p.x} y1={p.y} x2={p.x} y2={chartH - padB} stroke="#94a3b8" strokeDasharray="3 3" strokeWidth="1" />
+                            <rect x={p.x - 14} y={Math.max(2, p.y - 20)} width="28" height="16" rx="5" fill="#10b981" />
+                            <text x={p.x} y={Math.max(13, p.y - 9)} textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#fff">
+                              {p.count}
+                            </text>
+                          </>
+                        )}
+                        <circle cx={p.x} cy={p.y} r={isLast ? 4.2 : 3.2} fill="#fff" stroke="#10b981" strokeWidth="2.2" />
+                        <text x={p.x} y={chartH - 6} textAnchor="middle" fontSize="9.5" fill="#64748b">
+                          {p.label}
+                        </text>
+                      </g>
+                    );
+                  })}
+                </svg>
+              </div>
+            </article>
+
+            <article className="panel dash2-chart-card">
+              <div className="dash2-card-head">
+                <h3>
+                  <ModuleIcon name="queue" /> Today&apos;s Visits by Status
+                </h3>
+              </div>
+              <div className="dash2-donut-wrap">
+                <svg viewBox="0 0 112 112" className="dash2-donut-svg" role="img" aria-label="Today's visit status distribution">
+                  <circle cx="56" cy="56" r={radius} fill="none" stroke="#eef3f8" strokeWidth="15" />
+                  {totalBreakdown > 0 &&
+                    breakdown.map((seg) => {
+                      const len = (seg.count / totalBreakdown) * circ;
+                      const dash = `${len} ${circ - len}`;
+                      const offset = -offsetAcc;
+                      offsetAcc += len;
+                      return (
+                        <circle
+                          key={seg.label}
+                          cx="56"
+                          cy="56"
+                          r={radius}
+                          fill="none"
+                          stroke={seg.color}
+                          strokeWidth="15"
+                          strokeDasharray={dash}
+                          strokeDashoffset={offset}
+                          transform="rotate(-90 56 56)"
+                        />
+                      );
+                    })}
+                  <text x="56" y="54" textAnchor="middle" fontSize="18" fontWeight="800" fill="#0f2438">
+                    {totalBreakdown}
+                  </text>
+                  <text x="56" y="69" textAnchor="middle" fontSize="10" fill="#64748b">
+                    Visits
+                  </text>
+                </svg>
+                <div className="dash2-legend">
+                  {breakdown.map((seg) => {
+                    const pct = totalBreakdown ? Math.round((seg.count / totalBreakdown) * 100) : 0;
+                    return (
+                      <div key={seg.label} className="dash2-legend-row">
+                        <span className="dash2-dot" style={{ background: seg.color }} />
+                        <span className="dash2-legend-label">{seg.label}</span>
+                        <strong>{totalBreakdown ? pct + "%" : seg.count}</strong>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </article>
           </section>
-        );
-      })()}
-      {trends&&<DashboardInsights trends={trends}/>}
-      {recent&&<RecentConsultations rows={recent} onViewAll={()=>navigate("appointments")}/>}
-      <section className="panel dashboard-alert-panel"><div className="section-heading"><div><h2>Needs attention</h2><p>Live alerts for your role.</p></div>{modules.includes("notifications")&&<button className="secondary" type="button" onClick={()=>navigate("notifications")}>All notifications</button>}</div>{stats&&alerts.length===0&&<p className="dashboard-clear">No urgent operational alerts.</p>}      {alerts.length > 0 && (
-        <div className="dashboard-alert-list">
-          {alerts.map((item) => (
+        )}
+
+        {["admin", "doctor"].includes(role) && (
+          <section className="dash2-subkpi-grid">
+            <article className="dash2-subkpi">
+              <span className="dash2-sub-icon tone-amber"><ModuleIcon name="bills" /></span>
+              <div>
+                <small>Today&apos;s Collections</small>
+                <strong>₹{(s.collectionsToday || 0).toLocaleString("en-IN")}</strong>
+                <span>Yesterday: ₹{(s.collectionsYesterday || 0).toLocaleString("en-IN")}</span>
+              </div>
+            </article>
+            <article className="dash2-subkpi">
+              <span className="dash2-sub-icon tone-blue"><ModuleIcon name="patients" /></span>
+              <div>
+                <small>Total Patients</small>
+                <strong>{(s.totalPatients || 0).toLocaleString("en-IN")}</strong>
+                <span>Registered UHIDs</span>
+              </div>
+            </article>
+            <article className="dash2-subkpi">
+              <span className="dash2-sub-icon tone-violet"><ModuleIcon name="packages" /></span>
+              <div>
+                <small>Active Treatments</small>
+                <strong>{(s.activeTreatments || 0).toLocaleString("en-IN")}</strong>
+                <span>Ongoing packages</span>
+              </div>
+            </article>
+            <article className="dash2-subkpi">
+              <span className="dash2-sub-icon tone-green"><ModuleIcon name="medicines" /></span>
+              <div>
+                <small>Medicine Stock</small>
+                <strong>{(s.medicineUnits || 0).toLocaleString("en-IN")}</strong>
+                <span>{(s.lowStockBatches || 0) > 0 ? s.lowStockBatches + " low batch" : "In stock"}</span>
+              </div>
+            </article>
+          </section>
+        )}
+
+        <section className="panel dash2-recent">
+          <div className="dash2-card-head">
+            <h3>
+              <ModuleIcon name="appointments" /> {role === "accountant" ? "Recent Bills" : role === "pharmacist" ? "Recent Prescriptions" : "Recent Consultations"}
+            </h3>
             <button
               type="button"
-              className="attention-row"
-              key={item.type}
-              onClick={() =>
-                alertTarget[item.type] && navigate(alertTarget[item.type])
-              }
-              disabled={!alertTarget[item.type]||!modules.includes(alertTarget[item.type])}
+              className="dash2-view-all"
+              onClick={() => navigate(role === "accountant" ? "bills" : role === "pharmacist" ? "prescriptions" : "appointments")}
             >
-              <span className="attention-count">{item.count}</span>
-              <strong>{item.description}</strong>
-              <span aria-hidden="true">→</span>
+              View All →
             </button>
-          ))}
-        </div>
-      )}
-</section>
+          </div>
+          {recent.length ? (
+            <div className="directory-table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Patient Name</th>
+                    <th>UHID</th>
+                    <th>Doctor</th>
+                    <th>Type</th>
+                    {role !== "doctor" && role !== "pharmacist" && <th>Amount</th>}
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recent.map((r, i) => (
+                    <tr key={r.id || i}>
+                      <td data-label="#">{i + 1}</td>
+                      <td data-label="Patient Name"><strong>{r.patient}</strong></td>
+                      <td data-label="UHID">{r.uhid}</td>
+                      <td data-label="Doctor">{r.doctor}</td>
+                      <td data-label="Type">{r.type}</td>
+                      {role !== "doctor" && role !== "pharmacist" && (
+                        <td data-label="Amount">{r.amountPaise !== null && r.amountPaise !== undefined ? "₹" + (r.amountPaise / 100).toLocaleString("en-IN") : "—"}</td>
+                      )}
+                      <td data-label="Status">
+                        {["Unbilled", "Unpaid", "Partial"].includes(r.status) &&
+                        ["admin", "doctor", "receptionist", "accountant"].includes(role) ? (
+                          <button
+                            type="button"
+                            className="status-chip status-requested"
+                            style={{ border: 0, cursor: "pointer" }}
+                            title={r.status === "Unbilled" ? "Click to create bill" : "Click to collect due payment"}
+                            onClick={() => {
+                              if (r.status === "Unbilled" && r.id) {
+                                sessionStorage.setItem("prefillBillAppointment", String(r.id));
+                              }
+                              navigate(r.status === "Unbilled" ? "bills" : "outstanding-dues");
+                            }}
+                          >
+                            {r.status}
+                          </button>
+                        ) : (
+                          <span className={"status-chip " + (["Paid", "completed", "Prescribed"].includes(r.status) ? "status-confirmed" : "status-requested")}>
+                            {r.status}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="records-empty">
+              <strong>No recent records yet</strong>
+              <p>New consultations and billing records will appear here.</p>
+            </div>
+          )}
+        </section>
+      </div>
+
+      <div className="dash2-rail" role="complementary" aria-label="Quick actions and live queue">
+        <section className="panel dash2-rail-card">
+          <div className="dash2-card-head">
+            <h3>
+              <span className="dash2-rail-badge green"><ModuleIcon name="dashboard" /></span> Quick Actions
+            </h3>
+          </div>
+          <div className="dash2-quick-grid">
+            {quickTiles.map(([target, label, icon, tone]) => (
+              <button key={target + label} type="button" className={"dash2-quick-tile tone-" + tone} onClick={() => navigate(target)}>
+                <span className="dash2-tile-icon"><ModuleIcon name={icon} /></span>
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {["admin", "receptionist", "doctor"].includes(role) && (
+          <section className="panel dash2-rail-card">
+            <div className="dash2-card-head">
+              <h3>
+                <span className="dash2-rail-badge blue"><ModuleIcon name="queue" /></span> Appointment Queue
+              </h3>
+              <button type="button" className="dash2-view-all" onClick={() => navigate("queue")}>
+                View All →
+              </button>
+            </div>
+            {queuePreview.length ? (
+              <div className="dash2-queue-list">
+                {queuePreview.map((q, idx) => (
+                  <button key={q.id} type="button" className="dash2-queue-item" onClick={() => navigate("queue")}>
+                    <span className="dash2-q-num">{q.token || idx + 1}</span>
+                    <div className="dash2-q-info">
+                      <strong>{q.patient}</strong>
+                      <small>{q.doctor} · {q.slot}</small>
+                    </div>
+                    <span className={"status-chip " + (q.status === "confirmed" ? "status-confirmed" : "status-requested")}>
+                      {q.checkedIn && q.status === "confirmed" ? "Waiting" : q.status}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="dash2-rail-empty">No patients waiting in queue today.</p>
+            )}
+          </section>
+        )}
+
+        <section className="panel dash2-rail-card">
+          <div className="dash2-card-head">
+            <h3>
+              <span className="dash2-rail-badge amber"><ModuleIcon name="notifications" /></span> Alerts &amp; Reminders
+            </h3>
+          </div>
+          {alerts.length ? (
+            <div className="dash2-alerts-list">
+              {alerts.map((a) => (
+                <button
+                  key={a.type}
+                  type="button"
+                  className="dash2-alert-row"
+                  onClick={() => alertTarget[a.type] && navigate(alertTarget[a.type])}
+                  disabled={!alertTarget[a.type]}
+                >
+                  <span className={"dash2-alert-icon tone-" + (alertTone[a.type] || "blue")}>
+                    <ModuleIcon name={alertTarget[a.type] || "notifications"} />
+                  </span>
+                  <span className="dash2-alert-text">
+                    <strong>{a.count}</strong> {a.description}
+                  </span>
+                  <span aria-hidden="true">›</span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="dash2-rail-empty">All clear — no pending alerts.</p>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
@@ -382,11 +735,25 @@ export default function Reports({ session, api }) {
   const [type, setType] = useState("collections"),
     [from, setFrom] = useState(today),
     [to, setTo] = useState(today),
+    [doctor, setDoctor] = useState("all"),
+    [mode, setMode] = useState("all"),
+    [doctors, setDoctors] = useState([]),
     [report, setReport] = useState(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let live = true;
+    api("doctors", session.token)
+      .then((d) => {
+        if (live) setDoctors(d);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [api, session.token]);
   const types =
-    session.user.role === "admin"
+    ["admin", "doctor"].includes(session.user.role)
       ? [
           "collections",
           "bills",
@@ -398,8 +765,12 @@ export default function Reports({ session, api }) {
           "packages",
         ]
       : ["collections", "bills", "expenses", "packages"];
-  const path = (format) =>
-    "reports?" + new URLSearchParams({ type, from, to, format });
+  const path = (format) => {
+    const params = { type, from, to, format };
+    if (doctor !== "all") params.doctor = doctor;
+    if (mode !== "all") params.mode = mode;
+    return "reports?" + new URLSearchParams(params);
+  };
   const run = async (fn) => {
     if (busy) return;
     setError("");
@@ -460,7 +831,55 @@ export default function Reports({ session, api }) {
             }}
           />
         </label>
-        <button disabled={busy}>Generate report</button>
+        <label>
+          Doctor
+          <select
+            value={doctor}
+            onChange={(e) => {
+              setDoctor(e.target.value);
+              setReport(null);
+            }}
+          >
+            <option value="all">All Doctors</option>
+            {doctors.map((d) => (
+              <option key={d._id} value={d.name}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Payment Method
+          <select
+            value={mode}
+            onChange={(e) => {
+              setMode(e.target.value);
+              setReport(null);
+            }}
+          >
+            <option value="all">All Methods</option>
+            <option value="cash">Cash</option>
+            <option value="upi">UPI</option>
+            <option value="card">Card</option>
+            <option value="bank">Bank</option>
+            <option value="unpaid">Unpaid / Unbilled</option>
+          </select>
+        </label>
+        <div style={{ display: "flex", gap: 8, alignItems: "end" }}>
+          <button disabled={busy}>Generate report</button>
+          <button
+            type="button"
+            className="secondary"
+            disabled={busy}
+            onClick={() => {
+              setDoctor("all");
+              setMode("all");
+              setReport(null);
+            }}
+          >
+            Reset
+          </button>
+        </div>
       </form>
       {type === "stock" && (
         <p>Stock report shows current inventory, not historical balances.</p>
@@ -505,6 +924,20 @@ export default function Reports({ session, api }) {
                   </tr>
                 ))}
               </tbody>
+              {report.rows.length > 0 && report.headers.some((h) => /(INR|Units)/i.test(h)) && (
+                <tfoot>
+                  <tr style={{ fontWeight: 700, background: "#f0f7ff" }}>
+                    {report.headers.map((h, j) => {
+                      if (j === 0) return <td key={j}>Total ({report.rows.length})</td>;
+                      if (/(INR|Units)/i.test(h)) {
+                        const sum = report.rows.reduce((acc, r) => acc + (Number(r[j]) || 0), 0);
+                        return <td key={j}>{/INR/i.test(h) ? "₹" + sum.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : sum}</td>;
+                      }
+                      return <td key={j}></td>;
+                    })}
+                  </tr>
+                </tfoot>
+              )}
             </table>
           </div>
           {report.rows.length > 200 && (
@@ -599,7 +1032,7 @@ export function PackageExpense({ view, session, api, rows, refresh }) {
       setBusy(false);
     }
   };
-  if (!["enrollments", "expenses"].includes(view)) return null;
+  if (view !== "expenses") return null;
   return (
     <section className="panel staff-actions">
       <div className="section-heading">
